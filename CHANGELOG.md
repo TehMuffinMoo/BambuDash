@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.6
+
+- Added left and right swipe navigation between AMS units on the touchscreen Filament page.
+
 ## 0.3.5
 
 - Improved touchscreen printer switching and added drag scrolling.
