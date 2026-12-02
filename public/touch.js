@@ -40,6 +40,46 @@ document.getElementById('ams-next').addEventListener('click', () => { amsIndex++
 new MutationObserver(showAms).observe(document.getElementById('ams-units'), { childList: true });
 showAms();
 
+let dragScroll = null;
+let suppressDragClick = false;
+document.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'mouse' || event.button !== 0 || event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  let element = event.target.closest('.page, .dialog-scroll, .ams-slots, .select-menu');
+  while (element && element.scrollHeight <= element.clientHeight) {
+    element = element.parentElement?.closest('.page, .dialog-scroll, .ams-slots, .select-menu');
+  }
+  if (element) dragScroll = { element, pointerId: event.pointerId, startY: event.clientY, scrollTop: element.scrollTop, dragging: false };
+});
+document.addEventListener('pointermove', event => {
+  if (!dragScroll || event.pointerId !== dragScroll.pointerId) return;
+  const distance = event.clientY - dragScroll.startY;
+  if (!dragScroll.dragging && Math.abs(distance) > 6) {
+    dragScroll.dragging = true;
+    dragScroll.element.setPointerCapture(event.pointerId);
+  }
+  if (dragScroll.dragging) {
+    event.preventDefault();
+    dragScroll.element.scrollTop = dragScroll.scrollTop - distance;
+  }
+});
+function finishDragScroll(event) {
+  if (!dragScroll || event.pointerId !== dragScroll.pointerId) return;
+  if (dragScroll.dragging) {
+    suppressDragClick = true;
+    setTimeout(() => { suppressDragClick = false; }, 0);
+  }
+  dragScroll = null;
+}
+document.addEventListener('pointerup', finishDragScroll);
+document.addEventListener('pointercancel', finishDragScroll);
+document.addEventListener('click', event => {
+  if (suppressDragClick) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    suppressDragClick = false;
+  }
+}, true);
+
 function renderKeyboard() {
   const keyboard = document.getElementById('touch-keyboard');
   keyboard.replaceChildren();

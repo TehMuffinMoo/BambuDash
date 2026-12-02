@@ -1,4 +1,4 @@
-name: Development prerelease
+name: Development Pre-Release
 
 on:
   workflow_dispatch:

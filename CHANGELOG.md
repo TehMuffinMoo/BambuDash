@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5
+
+- Improved touchscreen printer switching and added drag scrolling.
+- Redesigned the Status view, aligned desktop navigation with touchscreen pages, and improved touchscreen dark-mode contrast.
+- Added a Benchy print and preview to demo mode, with refreshed touchscreen screenshots.
+
 ## 0.3.4
 
 - Added quick printer switching to the touchscreen navigation when multiple printers are available.
