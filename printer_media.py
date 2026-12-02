@@ -27,6 +27,7 @@ def printer_tls_context():
     context = ssl.create_default_context(cafile=str(CERTS / "bambu.cert"))
     context.load_verify_locations(cafile=str(CERTS / "bambu_p2s_250626.cert"))
     context.verify_flags &= ~getattr(ssl, "VERIFY_X509_STRICT", 0)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.maximum_version = ssl.TLSVersion.TLSv1_2
     return context
 

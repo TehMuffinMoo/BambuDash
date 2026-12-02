@@ -4,6 +4,7 @@ import ftplib
 import hashlib
 import io
 import json
+import ssl
 import struct
 import threading
 import urllib.error
@@ -331,6 +332,15 @@ class PreviewTests(unittest.TestCase):
         with patch.object(server, "cloud_request", return_value={"hits": hits}):
             session.load_preview(client, "printer", "42", "token", "global")
         self.assertNotIn("_preview_url", session.reports["printer"])
+
+    def test_printer_tls_context_rejects_insecure_protocol_versions(self):
+        context = MagicMock()
+        context.verify_flags = ssl.VERIFY_X509_STRICT
+        with patch.object(printer_media.ssl, "create_default_context", return_value=context):
+            result = printer_media.printer_tls_context()
+        context.load_verify_locations.assert_called_once()
+        self.assertEqual(result.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertEqual(result.maximum_version, ssl.TLSVersion.TLSv1_2)
 
 
 if __name__ == "__main__":
