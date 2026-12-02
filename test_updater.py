@@ -24,6 +24,43 @@ def archive(entries):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_prerelease_versions_follow_semantic_version_order(self):
+        versions = ["1.2.3-alpha", "1.2.3-alpha.1", "1.2.3-alpha.beta", "1.2.3-beta", "1.2.3-beta.2", "1.2.3-beta.11", "1.2.3-rc.1", "1.2.3"]
+        self.assertEqual(sorted(reversed(versions), key=updater.version_tuple), versions)
+        with self.assertRaises(updater.UpdateError):
+            updater.version_tuple("1.2.3-beta.01")
+
+    def test_prerelease_channel_selects_newest_published_tag(self):
+        releases = [
+            {"draft": False, "prerelease": True, "tag_name": "v1.2.3-rc.1"},
+            {"draft": False, "prerelease": False, "tag_name": "v1.2.2"},
+            {"draft": True, "prerelease": True, "tag_name": "v2.0.0-beta.1"},
+            {"draft": False, "prerelease": True, "tag_name": "v1.2.3-beta.2"},
+        ]
+        with patch.object(updater, "download", return_value=json.dumps(releases).encode()):
+            self.assertEqual(updater.latest_release("prerelease"), "1.2.3-rc.1")
+
+    def test_development_tag_archive_accepts_only_previous_patch_source_version(self):
+        base = {"VERSION": b"1.2.3\n", "server.py": b"server", "requirements.txt": b"requirements"}
+        with patch.object(updater, "download", return_value=archive(base)):
+            self.assertEqual(updater.release_files("1.2.4-dev.15")["VERSION"][0], b"1.2.3\n")
+            with self.assertRaisesRegex(updater.UpdateError, "wrong version"):
+                updater.release_files("1.2.5-dev.15")
+
+    def test_update_channel_persists_and_invalidates_old_selection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "VERSION").write_text("1.2.3\n")
+            config = root / "settings.json"
+            manager = updater.UpdateManager(root, config)
+            manager.latest = "1.2.4"
+            manager.set_channel("prerelease")
+            self.assertEqual(manager.status()["channel"], "prerelease")
+            self.assertIsNone(manager.status()["latest"])
+            self.assertEqual(updater.UpdateManager(root, config).status()["channel"], "prerelease")
+            with self.assertRaises(updater.UpdateError):
+                manager.set_channel("other")
+
     def test_latest_release_requires_a_stable_version_tag(self):
         release = {"draft": False, "prerelease": False, "tag_name": "v1.2.3"}
         with patch.object(updater, "download", return_value=json.dumps(release).encode()):
@@ -59,6 +96,33 @@ class ReleaseTests(unittest.TestCase):
 
 
 class CopiedInstallTests(unittest.TestCase):
+    def test_manager_tracks_generated_prerelease_across_restart_and_updates(self):
+        old = {"VERSION": (b"1.2.3\n", 0o644), "requirements.txt": (b"same\n", 0o644), "server.py": (b"old", 0o644)}
+        first = {**old, "server.py": (b"first", 0o644)}
+        second = {**old, "server.py": (b"second", 0o644)}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "app"
+            root.mkdir()
+            config = Path(directory) / "settings.json"
+            for name, (content, _) in old.items():
+                (root / name).write_bytes(content)
+            manager = updater.UpdateManager(root, config)
+            manager.set_channel("prerelease")
+            manager.latest = "1.2.4-dev.1"
+            restarted = threading.Event()
+            releases = {"1.2.3": old, "1.2.4-dev.1": first, "1.2.4-dev.2": second}
+            with patch.object(updater, "release_files", side_effect=releases.get):
+                manager.start("1.2.4-dev.1", restarted.set)
+                self.assertTrue(restarted.wait(5))
+                manager = updater.UpdateManager(root, config)
+                self.assertEqual(manager.current_version(), "1.2.4-dev.1")
+                manager.latest = "1.2.4-dev.2"
+                restarted.clear()
+                manager.start("1.2.4-dev.2", restarted.set)
+                self.assertTrue(restarted.wait(5))
+            self.assertEqual(updater.UpdateManager(root, config).current_version(), "1.2.4-dev.2")
+            self.assertEqual((root / "server.py").read_bytes(), b"second")
+
     def test_updates_release_files_and_preserves_unmanaged_files(self):
         old = {"VERSION": (b"0.1.0\n", 0o644), "app.py": (b"old\n", 0o644), "removed.txt": (b"old", 0o644)}
         new = {"VERSION": (b"0.2.0\n", 0o644), "app.py": (b"new\n", 0o644), "added.txt": (b"new", 0o644)}
@@ -136,6 +200,42 @@ class GitInstallTests(unittest.TestCase):
             ["git", "-C", str(root), *args], check=True, capture_output=True, text=True
         ).stdout
 
+    def test_generated_prereleases_fast_forward_across_dev_commits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            self.run_git(source, "init", "-q")
+            self.run_git(source, "config", "user.name", "Test")
+            self.run_git(source, "config", "user.email", "test@example.invalid")
+            for name, content in {"VERSION": b"1.2.3\n", "server.py": b"old", "requirements.txt": b"same\n"}.items():
+                (source / name).write_bytes(content)
+            self.run_git(source, "add", ".")
+            self.run_git(source, "commit", "-qm", "initial")
+            checkout = root / "checkout"
+            subprocess.run(["git", "clone", "-q", str(source), str(checkout)], check=True)
+            releases = {}
+            for number in (1, 2):
+                (source / "server.py").write_bytes(f"dev {number}".encode())
+                self.run_git(source, "add", "server.py")
+                self.run_git(source, "commit", "-qm", f"dev {number}")
+                version = f"1.2.4-dev.{number}"
+                self.run_git(source, "tag", "v" + version)
+                releases[version] = {name: ((source / name).read_bytes(), 0o644) for name in ("VERSION", "server.py", "requirements.txt")}
+            config = root / "settings.json"
+            manager = updater.UpdateManager(checkout, config)
+            manager.set_channel("prerelease")
+            with patch.object(updater, "REPOSITORY", str(source)), patch.object(updater, "release_files", side_effect=releases.get):
+                for version in releases:
+                    manager.latest = version
+                    restarted = threading.Event()
+                    manager.start(version, restarted.set)
+                    self.assertTrue(restarted.wait(5), manager.message)
+                    manager = updater.UpdateManager(checkout, config)
+                    self.assertEqual(manager.current_version(), version)
+            self.assertEqual((checkout / "server.py").read_bytes(), b"dev 2")
+            self.assertEqual(self.run_git(checkout, "status", "--porcelain"), "")
+
     def test_fast_forward_release_and_reject_dirty_checkout(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -195,6 +295,22 @@ class UpdateEndpointTests(unittest.TestCase):
             handler.do_POST()
         handler.send_response.assert_called_once_with(403)
         start.assert_not_called()
+
+    def test_channel_change_requires_localhost_and_rejects_invalid_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "VERSION").write_text("1.2.3\n")
+            manager = updater.UpdateManager(root, root / "settings.json")
+            for host, channel, expected in (("127.0.0.1:8000", "prerelease", 200), ("127.0.0.1:8000", "other", 400), ("attacker.example:8000", "stable", 403)):
+                handler = self.handler(host, f"http://{host}")
+                handler.path = "/api/update/channel"
+                request = json.dumps({"channel": channel}).encode()
+                handler.headers["Content-Length"] = str(len(request))
+                handler.rfile = io.BytesIO(request)
+                with patch.object(server, "updates", manager):
+                    handler.do_POST()
+                handler.send_response.assert_called_once_with(expected)
+            self.assertEqual(manager.status()["channel"], "prerelease")
 
     def test_confirmed_install_updates_copy_and_requests_server_restart(self):
         old = {"VERSION": (b"0.1.0\n", 0o644), "requirements.txt": (b"same\n", 0o644)}

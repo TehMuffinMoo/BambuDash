@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4
+
+- Added quick printer switching to the touchscreen navigation when multiple printers are available.
+- Replaced default dropdown menus with themed controls on desktop and touchscreen.
+- Enforced secure TLS protocol versions for printer connections.
+- Added an advanced update channel for opting in to prereleases, with automated development prereleases.
+- Moved demo mode into advanced settings.
+
 ## 0.3.3
 
 - The dashboard page now reloads itself after an update, so a kiosk without a keyboard shows the new version.

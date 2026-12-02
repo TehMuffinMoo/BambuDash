@@ -30,6 +30,11 @@ function showAms() {
   document.getElementById('ams-next').disabled = amsIndex >= units.length - 1;
 }
 document.querySelectorAll('.nav-button').forEach(button => button.addEventListener('click', () => showPage(button.dataset.page)));
+document.getElementById('next-printer').addEventListener('click', () => {
+  const selector = document.getElementById('quick-printer-select');
+  selector.selectedIndex = (selector.selectedIndex + 1) % selector.options.length;
+  selector.dispatchEvent(new Event('change', { bubbles: true }));
+});
 document.getElementById('ams-prev').addEventListener('click', () => { amsIndex--; showAms(); });
 document.getElementById('ams-next').addEventListener('click', () => { amsIndex++; showAms(); });
 new MutationObserver(showAms).observe(document.getElementById('ams-units'), { childList: true });

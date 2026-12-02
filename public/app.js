@@ -13,6 +13,8 @@ let pageVersion = null;
 const themeKey = 'bambudash-theme';
 const alertCodesKey = 'bambudash-alert-codes';
 let showAlertCodes = false;
+const selectControls = new WeakMap();
+let openSelect = null;
 
 const preview = {
   devices: [
@@ -410,6 +412,17 @@ function showSnapshot() {
   }
   selector.value = selectedPrinter || '';
   selector.hidden = printers.length < 2;
+  const quickSelector = byId('quick-printer-select');
+  if (quickSelector) {
+    const options = [...quickSelector.options];
+    if (options.length !== printers.length || printers.some((device, index) => options[index].value !== device.id || options[index].text !== (device.name || device.model || device.id))) {
+      quickSelector.replaceChildren(...printers.map(device => new Option(device.name || device.model || device.id, device.id)));
+    }
+    if (quickSelector.value !== (selectedPrinter || '')) quickSelector.value = selectedPrinter || '';
+    byId('quick-printer-switcher').hidden = printers.length < 2;
+  }
+  syncSelect(selector);
+  if (quickSelector) syncSelect(quickSelector);
   const device = printers.find(item => item.id === selectedPrinter);
   const showData = demoMode || Boolean(device);
   byId('printer-data').hidden = !showData;
@@ -516,6 +529,7 @@ function applyTheme(theme) {
   const value = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = value;
   byId('theme-select').value = value;
+  syncSelect(byId('theme-select'));
 }
 try {
   applyTheme(localStorage.getItem(themeKey));
@@ -555,11 +569,15 @@ byId('alert-codes').addEventListener('change', event => {
 let updateVersion = null;
 let updateInProgress = false;
 let installedVersion = null;
+let updateChannel = 'stable';
 function showUpdateStatus(status) {
   installedVersion = status.current;
+  updateChannel = status.channel || 'stable';
+  byId('update-channel').value = updateChannel;
+  syncSelect(byId('update-channel'));
   updateVersion = status.available ? status.latest : null;
   byId('install-update').hidden = !updateVersion;
-  const detail = status.state === 'error' ? status.message : status.available ? `Update v${status.latest} available` : status.latest ? 'Up to date' : 'No published releases';
+  const detail = status.state === 'error' ? status.message : status.available ? `Update v${status.latest} available` : status.newer_than_channel ? 'Installed version is newer than this channel' : status.latest ? 'Up to date' : 'No published releases';
   setText('update-status', `v${status.current} · ${detail}`);
 }
 async function readUpdateStatus() {
@@ -587,14 +605,35 @@ async function checkUpdates() {
   }
 }
 byId('check-updates').addEventListener('click', checkUpdates);
+byId('update-channel').addEventListener('change', async event => {
+  const selector = event.target;
+  selector.disabled = true;
+  byId('install-update').disabled = true;
+  byId('check-updates').disabled = true;
+  try {
+    const status = await request('/api/update/channel', { channel: selector.value });
+    showUpdateStatus(status);
+    await checkUpdates();
+  } catch (error) {
+    selector.value = updateChannel;
+    syncSelect(selector);
+    setText('update-status', `Could not change update channel: ${error.message}`);
+  } finally {
+    selector.disabled = updateInProgress;
+    byId('install-update').disabled = updateInProgress;
+    byId('check-updates').disabled = updateInProgress;
+  }
+});
 function watchUpdate(target) {
   updateInProgress = true;
+  byId('update-channel').disabled = true;
   byId('check-updates').disabled = true;
   byId('install-update').disabled = true;
   const started = Date.now();
   async function waitForUpdate() {
     if (Date.now() - started > 15 * 60 * 1000) {
       updateInProgress = false;
+      byId('update-channel').disabled = false;
       byId('check-updates').disabled = false;
       byId('install-update').disabled = false;
       setText('update-status', 'Update status unavailable. Check the server logs before retrying.');
@@ -604,6 +643,7 @@ function watchUpdate(target) {
       const status = await readUpdateStatus();
       if (status.state === 'error') {
         updateInProgress = false;
+        byId('update-channel').disabled = false;
         byId('check-updates').disabled = false;
         byId('install-update').disabled = false;
         showUpdateStatus(status);
@@ -611,6 +651,7 @@ function watchUpdate(target) {
       }
       if (status.state === 'idle' && status.current === target) {
         updateInProgress = false;
+        byId('update-channel').disabled = false;
         byId('check-updates').disabled = false;
         byId('install-update').disabled = false;
         showUpdateStatus(status);
@@ -630,6 +671,7 @@ byId('install-update').addEventListener('click', async () => {
   const target = updateVersion;
   if (!window.confirm(`Install BambuDash v${target} and restart? You may need to reconnect to Bambu Cloud if your session is not remembered.`)) return;
   updateInProgress = true;
+  byId('update-channel').disabled = true;
   byId('check-updates').disabled = true;
   byId('install-update').disabled = true;
   setText('update-status', `Installing v${target}...`);
@@ -637,6 +679,7 @@ byId('install-update').addEventListener('click', async () => {
     await request('/api/update/install', { version: target });
   } catch (error) {
     updateInProgress = false;
+    byId('update-channel').disabled = false;
     byId('check-updates').disabled = false;
     byId('install-update').disabled = false;
     setText('update-status', `Update failed: ${error.message}`);
@@ -700,7 +743,135 @@ byId('job-preview').addEventListener('error', () => {
   byId('preview-empty').hidden = false;
   setText('preview-message', 'Print preview unavailable');
 });
-byId('printer-select').addEventListener('change', event => { selectedPrinter = event.target.value; refresh(); });
+function selectPrinter(event) {
+  selectedPrinter = event.target.value;
+  showSnapshot();
+  refresh();
+}
+byId('printer-select').addEventListener('change', selectPrinter);
+byId('quick-printer-select')?.addEventListener('change', selectPrinter);
+function closeSelect(restoreFocus = false) {
+  if (!openSelect) return;
+  const control = openSelect;
+  openSelect = null;
+  control.menu.hidden = true;
+  control.trigger.setAttribute('aria-expanded', 'false');
+  control.trigger.removeAttribute('aria-activedescendant');
+  if (restoreFocus) control.trigger.focus();
+}
+function syncSelect(select) {
+  const control = selectControls.get(select);
+  if (!control) return;
+  control.wrapper.hidden = select.hidden;
+  control.trigger.disabled = select.disabled;
+  const selected = select.selectedOptions[0];
+  control.text.textContent = selected?.textContent || '';
+  control.trigger.setAttribute('aria-label', `${control.label}: ${selected?.textContent || ''}`);
+  const signature = JSON.stringify([...select.options].map(option => [option.value, option.textContent, option.disabled]));
+  if (signature !== control.signature) {
+    if (openSelect === control) closeSelect();
+    control.signature = signature;
+    control.menu.replaceChildren(...[...select.options].map((option, index) => {
+      const item = document.createElement('div');
+      item.id = `${select.id}-option-${index}`;
+      item.className = 'select-option';
+      item.setAttribute('role', 'option');
+      item.textContent = option.textContent;
+      if (option.disabled) item.setAttribute('aria-disabled', 'true');
+      item.addEventListener('click', () => {
+        if (option.disabled) return;
+        select.selectedIndex = index;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        closeSelect(true);
+      });
+      return item;
+    }));
+  }
+  [...control.menu.children].forEach((item, index) => item.setAttribute('aria-selected', String(index === select.selectedIndex)));
+  if ((select.hidden || select.disabled) && openSelect === control) closeSelect();
+}
+function setActiveOption(control, index) {
+  const options = [...control.select.options];
+  if (index < 0 || index >= options.length || options[index].disabled) return;
+  control.activeIndex = index;
+  const item = control.menu.children[index];
+  control.menu.querySelectorAll('.is-active').forEach(element => element.classList.remove('is-active'));
+  item.classList.add('is-active');
+  control.trigger.setAttribute('aria-activedescendant', item.id);
+  const itemRect = item.getBoundingClientRect();
+  const menuRect = control.menu.getBoundingClientRect();
+  if (itemRect.top < menuRect.top) control.menu.scrollTop -= menuRect.top - itemRect.top;
+  else if (itemRect.bottom > menuRect.bottom) control.menu.scrollTop += itemRect.bottom - menuRect.bottom;
+}
+function showSelect(control) {
+  closeSelect();
+  syncSelect(control.select);
+  if (!control.select.options.length) return;
+  openSelect = control;
+  control.menu.hidden = false;
+  control.trigger.setAttribute('aria-expanded', 'true');
+  const rect = control.trigger.getBoundingClientRect();
+  const width = Math.min(Math.max(rect.width, 180), window.innerWidth - 16);
+  const below = window.innerHeight - rect.bottom - 8;
+  const above = rect.top - 8;
+  const upwards = below < 180 && above > below;
+  control.menu.style.width = `${width}px`;
+  control.menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+  control.menu.style.maxHeight = `${Math.max(40, Math.min(280, (upwards ? above : below) - 6))}px`;
+  control.menu.style.top = upwards ? 'auto' : `${rect.bottom + 6}px`;
+  control.menu.style.bottom = upwards ? `${window.innerHeight - rect.top + 6}px` : 'auto';
+  setActiveOption(control, Math.max(0, control.select.selectedIndex));
+}
+function enhanceSelect(select) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'select-control';
+  select.before(wrapper);
+  wrapper.append(select);
+  select.classList.add('select-native');
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'select-trigger';
+  trigger.setAttribute('role', 'combobox');
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  trigger.setAttribute('aria-controls', `${select.id}-options`);
+  const text = document.createElement('span');
+  text.className = 'select-value';
+  trigger.append(text);
+  const menu = document.createElement('div');
+  menu.id = `${select.id}-options`;
+  menu.className = 'select-menu';
+  menu.setAttribute('role', 'listbox');
+  menu.hidden = true;
+  wrapper.append(trigger, menu);
+  const label = select.getAttribute('aria-label') || select.labels?.[0]?.textContent.trim() || 'Select';
+  menu.setAttribute('aria-label', label);
+  const control = { select, wrapper, trigger, text, menu, label, signature: '', activeIndex: 0 };
+  selectControls.set(select, control);
+  select.addEventListener('change', () => syncSelect(select));
+  new MutationObserver(() => syncSelect(select)).observe(select, { childList: true, subtree: true, attributes: true, characterData: true });
+  trigger.addEventListener('click', () => openSelect === control ? closeSelect() : showSelect(control));
+  trigger.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && openSelect === control) { event.preventDefault(); closeSelect(true); return; }
+    if (event.key === 'Tab') { closeSelect(); return; }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    if (openSelect !== control) { showSelect(control); return; }
+    if (event.key === 'Enter' || event.key === ' ') { control.menu.children[control.activeIndex]?.click(); return; }
+    let index = event.key === 'Home' ? 0 : event.key === 'End' ? select.options.length - 1 : control.activeIndex + (event.key === 'ArrowDown' ? 1 : -1);
+    const direction = event.key === 'ArrowUp' || event.key === 'End' ? -1 : 1;
+    while (index >= 0 && index < select.options.length && select.options[index].disabled) index += direction;
+    setActiveOption(control, index);
+  });
+  select.labels?.forEach(element => element.addEventListener('click', event => { event.preventDefault(); trigger.focus(); }));
+  syncSelect(select);
+}
+document.querySelectorAll('select').forEach(enhanceSelect);
+document.addEventListener('pointerdown', event => { if (openSelect && !openSelect.wrapper.contains(event.target)) closeSelect(); });
+window.addEventListener('resize', () => closeSelect());
+document.addEventListener('scroll', event => { if (openSelect && !openSelect.menu.contains(event.target)) closeSelect(); }, true);
 const now = new Date();
 setText('today-day', now.toLocaleDateString([], { weekday: 'long' }));
 setText('today-date', now.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }));
