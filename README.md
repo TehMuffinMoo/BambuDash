@@ -65,7 +65,7 @@ Git checkouts must have a clean working tree and the release must be a fast-forw
 
 If an update changes dependencies, they are installed before the application files are updated. A failed update may therefore leave the Python environment changed; check the error and repair the environment if needed.
 
-For each stable release, update `VERSION` and [CHANGELOG.md](CHANGELOG.md), commit the changes, and publish a GitHub release with a matching tag such as `v0.1.0`. Merge `main` back into `dev` after each stable release so development builds can fast-forward from it. Pushes to `dev` run tests and publish a prerelease tag on that commit, numbered from the next patch version and workflow run number (for example, `v0.1.1-dev.42` for source version `0.1.0`). The installed development tag and selected channel are recorded in the user's BambuDash configuration directory. Draft releases are never offered.
+For each stable release, update `VERSION` and [CHANGELOG.md](CHANGELOG.md), commit the changes, and publish a GitHub release with a matching tag such as `v0.1.0`. Changes to `main` are automatically merged into `dev` so development builds can fast-forward from stable releases; resolve any sync conflicts manually. To publish a development prerelease, manually run the **Development prerelease** workflow on `dev`. It runs tests and tags that commit using the next patch version and workflow run number (for example, `v0.1.1-dev.42` for source version `0.1.0`). The installed development tag and selected channel are recorded in the user's BambuDash configuration directory. Draft releases are never offered.
 
 ### Raspberry Pi touchscreen
 
