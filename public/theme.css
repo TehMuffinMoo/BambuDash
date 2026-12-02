@@ -140,3 +140,52 @@ input::placeholder{color:#66776c;opacity:1}
 :root[data-theme="dark"] .select-option:hover,:root[data-theme="dark"] .select-option.is-active{background:#304436}
 :root[data-theme="dark"] .select-option[aria-selected="true"]{background:#385541;color:#e0f6d8}
 :root[data-theme="dark"] .quick-printer-switcher .select-trigger{background:#1d2c23;color:#edf5ee}
+
+.status-data-label{flex-shrink:0;padding:7px 10px;border-radius:5px;background:#e2ebe3;color:#52665a;font-size:10px;font-weight:800;white-space:nowrap}
+.status-data-label[data-state="live"]{background:#dcefd6;color:#386b3c}.status-data-label[data-state="demo"]{background:#e8eef6;color:#456783}.status-data-label[data-state="offline"]{background:#f1e9e3;color:#805e49}
+.touch .status-details,.desktop .status-details{display:block;margin:0}
+.status-details>.status-groups,:root[data-theme="dark"] .status-details>.status-groups{padding:0;border:0;background:transparent;border-radius:0}
+.desktop .status-heading{gap:12px;margin-bottom:14px}
+.status-overview{display:flex;align-items:flex-start;gap:14px;padding:16px;border:1px solid #d5e0e6;border-radius:7px;background:#edf4f6;color:#26424a}
+.status-overview.is-clear{background:#e6f3e5;border-color:#cfe4cc;color:#294a31}
+.status-overview.has-alert{background:#fff0eb;border-color:#efc8bc;color:#743729}
+.status-overview.has-alert.alert-level-2{background:#fff6e2;border-color:#ead6a7;color:#735419}
+.status-overview.has-alert.alert-level-3{background:#e9f2f8;border-color:#c6dce9;color:#315d77}
+.status-overview-icon{width:42px;height:42px;flex-shrink:0;display:grid;place-items:center;border-radius:6px;background:#d8e8ed;color:#557782}
+.is-clear .status-overview-icon{background:#cfe8cc;color:#4c8653}.has-alert .status-overview-icon{background:#f5d9d0;color:#a14935}.alert-level-2 .status-overview-icon{background:#f4e4bc;color:#967027}.alert-level-3 .status-overview-icon{background:#d0e5f1;color:#417799}
+.status-overview-icon svg{width:22px;height:22px}
+.status-overview-content{min-width:0}.status-overview-label{display:block;font-size:10px;font-weight:800;color:inherit;opacity:.72}.status-overview h2{margin:3px 0 2px;font-size:18px;line-height:1.2}.status-overview-detail{font-size:12px;line-height:1.4;overflow-wrap:anywhere}.status-overview-detail .alert-line{margin-top:8px;font-size:13px}
+.status-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;row-gap:20px;margin-top:22px}
+.status-group{min-width:0}.status-group h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding-bottom:9px;border-bottom:1px solid #ccd9ce;font-size:13px;line-height:1.2}.status-group h2 svg{width:17px;height:17px;color:#638a6c;flex-shrink:0}.status-group dl{margin:0}.status-group dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid #dfe8df}.status-details .status-group dt{color:#52665a;font-size:12px;font-weight:600;line-height:1.35}.status-details .status-group dd{min-width:0;margin:0;color:#253b2d;font-size:15px;font-weight:700;line-height:1.35;text-align:right;overflow-wrap:anywhere}
+:root[data-theme="dark"] .status-data-label{background:#304436;color:#c2d2c5}:root[data-theme="dark"] .status-data-label[data-state="live"]{background:#385541;color:#e0f6d8}:root[data-theme="dark"] .status-data-label[data-state="demo"]{background:#294253;color:#c9e6f7}:root[data-theme="dark"] .status-data-label[data-state="offline"]{background:#493b32;color:#f0d2bd}
+:root[data-theme="dark"] .status-overview{background:#223942;border-color:#486671;color:#d9edf1}:root[data-theme="dark"] .status-overview.is-clear{background:#263e2c;border-color:#496b4c;color:#e1f4dd}:root[data-theme="dark"] .status-overview.has-alert{background:#552c25;border-color:#a66554;color:#fff0eb}:root[data-theme="dark"] .status-overview.alert-level-2{background:#4a3a14;border-color:#95763b;color:#ffe3a8}:root[data-theme="dark"] .status-overview.alert-level-3{background:#1f3a52;border-color:#567f99;color:#cfe5f8}
+:root[data-theme="dark"] .status-overview-icon{background:#36545d;color:#c9e4eb}:root[data-theme="dark"] .is-clear .status-overview-icon{background:#385a3c;color:#c4e8bd}:root[data-theme="dark"] .has-alert .status-overview-icon{background:#794237;color:#ffd2c5}
+:root[data-theme="dark"] .status-group h2,:root[data-theme="dark"] .status-group dl>div{border-color:#405748}:root[data-theme="dark"] .status-group h2 svg{color:#a6cbaa}:root[data-theme="dark"] .status-details .status-group dt{color:#c2d2c5}:root[data-theme="dark"] .status-details .status-group dd{color:#edf5ee}
+@media(max-width:600px){.status-groups{grid-template-columns:1fr;gap:18px;margin-top:18px}.status-overview{padding:13px}.status-overview h2{font-size:16px}.status-group dl>div{padding:9px 0}}
+
+.connection-indicator{display:inline-flex;align-items:center;gap:7px;min-width:0;color:#52665a;font-size:12px;font-weight:700;white-space:nowrap}
+.connection-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#8c9b8f}
+.connection-indicator[data-state="connected"] .connection-dot{background:#5b9c50}.connection-indicator[data-state="connecting"] .connection-dot{background:#bd8628}.connection-indicator[data-state="error"] .connection-dot,.connection-indicator[data-state="unavailable"] .connection-dot{background:#bf5343}
+.desktop-section-meta{display:flex;justify-content:flex-end}.desktop-section-meta>:not([hidden]){margin-bottom:14px}
+:root[data-theme="dark"] .connection-indicator{color:#d9e8dc}
+@media(max-width:520px){.desktop .topbar{justify-content:flex-end}.desktop .breadcrumbs,.desktop .top-actions #settings-button{display:none}.desktop .connection-indicator{font-size:11px}.desktop .top-actions{min-width:0}}
+
+:root[data-theme="dark"] .touch{background:#080e0a;color:#f5fff6}
+:root[data-theme="dark"] .touch :is(.machine,.temperature-strip>div,.ams-unit,.ams-empty,.settings-list,.advanced-settings,.bottom-nav,dialog,.connect-prompt){background:#15221a;color:#f5fff6;border-color:#58705d}
+:root[data-theme="dark"] .touch .job{background:#10291b;color:#f5fff6}
+:root[data-theme="dark"] .touch .ams-housing{background:#1b3021;border-color:#58705d}
+:root[data-theme="dark"] .touch .ams-slot{background:#101a13;border-color:#58705d}
+:root[data-theme="dark"] .touch .ams-slot.is-active{background:#25442b;border-color:#b9ef94}
+:root[data-theme="dark"] .touch .nav-button{color:#dcebdd}
+:root[data-theme="dark"] .touch .nav-button.active{background:#294b32;color:#fff}
+:root[data-theme="dark"] .touch :is(.eyebrow,.page-subtitle,.ams-unit-label,.ams-unit-meta,.slot-top,.slot-detail,.ams-navigation,.settings-row div>span,.remember-option small,.preview-empty){color:#d5e5d6}
+:root[data-theme="dark"] .touch .temperature-strip div div>span,:root[data-theme="dark"] .touch .temperature-strip strong small,:root[data-theme="dark"] .touch .temperature-strip em{color:#d5e5d6}
+:root[data-theme="dark"] .touch #page-overview .job-header .eyebrow,:root[data-theme="dark"] .touch #page-overview .job-stats span{color:#d5e5d6}
+:root[data-theme="dark"] .touch :is(.round-button,.secondary-button,.select-trigger,.select-menu,.keyboard-row button){background:#203a28;color:#f5fff6;border-color:#7a9980}
+:root[data-theme="dark"] .touch .quick-printer-switcher .select-trigger{background:#15221a;color:#f5fff6}
+:root[data-theme="dark"] .connection-indicator{color:#e0eee1}
+:root[data-theme="dark"] .status-details .status-group dt{color:#d5e5d6}:root[data-theme="dark"] .status-details .status-group dd{color:#f5fff6}
+:root[data-theme="dark"] .status-overview{background:#17313a;border-color:#708f99;color:#f2fcff}:root[data-theme="dark"] .status-overview.is-clear{background:#18351f;border-color:#719777;color:#f2fff1}
+:root[data-theme="dark"] .status-overview.has-alert{background:#421b16;border-color:#ca8270;color:#fff0eb}:root[data-theme="dark"] .status-overview.alert-level-2{background:#3e2d0b;border-color:#b79550;color:#fff1ca}:root[data-theme="dark"] .status-overview.alert-level-3{background:#17324a;border-color:#75a7c7;color:#e3f5ff}
+:root[data-theme="dark"] .status-overview.alert-level-2 .status-overview-icon{background:#654a13;color:#fff0c4}:root[data-theme="dark"] .status-overview.alert-level-3 .status-overview-icon{background:#315770;color:#e3f5ff}
+:root[data-theme="dark"] .status-overview-label{opacity:1}

@@ -167,7 +167,7 @@ function renderTelemetry(report, connection, isPreview, offline) {
     ['Timelapse', enabled[camera.timelapse] || 'Not reported']
   ];
   const container = byId('status-details');
-  container.replaceChildren(...entries.map(([label, value], index) => {
+  const makeItem = ([label, value], index) => {
     const item = document.createElement('div');
     if (index === 0) item.className = 'status-alerts';
     const term = document.createElement('dt');
@@ -185,7 +185,65 @@ function renderTelemetry(report, connection, isPreview, offline) {
     }
     item.append(term, detail);
     return item;
-  }));
+  };
+  {
+    const alertSection = document.createElement('section');
+    const hasAlertData = Array.isArray(print.hms) || Boolean(errorHex(print.print_error));
+    alertSection.className = `status-overview${alerts.length ? ` has-alert alert-level-${alerts[0].level}` : hasAlertData ? ' is-clear' : ' is-unknown'}`;
+    const alertIcon = document.createElement('span');
+    alertIcon.className = 'status-overview-icon';
+    const icon = document.createElement('i');
+    icon.dataset.lucide = alerts.length ? 'triangle-alert' : hasAlertData ? 'shield-check' : 'circle-help';
+    alertIcon.append(icon);
+    const alertContent = document.createElement('div');
+    alertContent.className = 'status-overview-content';
+    const alertLabel = document.createElement('span');
+    alertLabel.className = 'status-overview-label';
+    alertLabel.textContent = 'PRINTER ALERTS';
+    const alertTitle = document.createElement('h2');
+    alertTitle.textContent = alerts.length ? `${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'}` : hasAlertData ? 'No alerts to show' : 'No alert data';
+    const alertDetails = document.createElement('div');
+    alertDetails.className = 'status-overview-detail';
+    if (alerts.length) {
+      alerts.forEach(alert => {
+        const line = document.createElement('span');
+        line.className = `alert-line alert-level-${alert.level}`;
+        line.textContent = `${alertLevels[alert.level]}: ${alert.text}`;
+        alertDetails.append(line);
+      });
+    } else {
+      alertDetails.textContent = hasAlertData ? 'Based on the latest printer report.' : 'Waiting for alert information from the printer.';
+    }
+    alertContent.append(alertLabel, alertTitle, alertDetails);
+    alertSection.append(alertIcon, alertContent);
+    const groups = [
+      ['Print', 'layers-2', ['Print stage', 'Speed mode']],
+      ['Cooling', 'fan', ['Part cooling fan', 'Auxiliary fan', 'Chamber fan', 'Secondary auxiliary fan']],
+      ['Connection & hardware', 'wifi', ['Wi-Fi signal', 'USB storage', 'Nozzle diameter']],
+      ['Printer features', 'video', ['Chamber light', 'Camera recording', 'Timelapse']]
+    ];
+    const grid = document.createElement('div');
+    grid.className = 'status-groups';
+    for (const [title, iconName, labels] of groups) {
+      const section = document.createElement('section');
+      section.className = 'status-group';
+      const heading = document.createElement('h2');
+      const headingIcon = document.createElement('i');
+      headingIcon.dataset.lucide = iconName;
+      const headingText = document.createElement('span');
+      headingText.textContent = title;
+      heading.append(headingIcon, headingText);
+      const list = document.createElement('dl');
+      list.append(...entries.filter(([label]) => labels.includes(label)).map(entry => makeItem(entry, -1)));
+      section.append(heading, list);
+      grid.append(section);
+    }
+    const dataLabel = byId('status-data-label');
+    dataLabel.hidden = !isPreview && connection === 'disconnected' && !document.body.classList.contains('touch');
+    dataLabel.textContent = isPreview ? 'DEMO DATA' : serverUnavailable ? 'SERVER UNAVAILABLE' : connection === 'disconnected' ? 'NOT CONNECTED' : !report._updated_at ? 'WAITING FOR DATA' : offline || connection !== 'connected' ? 'LAST REPORTED' : 'CONNECTED';
+    dataLabel.dataset.state = isPreview ? 'demo' : offline || connection !== 'connected' || serverUnavailable ? 'offline' : report._updated_at ? 'live' : 'waiting';
+    container.replaceChildren(alertSection, grid);
+  }
   const banner = byId('printer-alert');
   if (banner) {
     banner.hidden = alerts.length === 0;
@@ -197,8 +255,9 @@ function renderTelemetry(report, connection, isPreview, offline) {
     badge.hidden = alerts.length === 0;
     badge.textContent = alerts.length || '';
     badge.className = `nav-alert${alerts.length ? ` alert-level-${alerts[0].level}` : ''}`;
-    const button = badge.closest('button');
+    const button = badge.closest('button, a');
     if (alerts.length) button.setAttribute('aria-label', `Status, ${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'}`);
+    else if (button.tagName === 'A') button.setAttribute('aria-label', 'Status');
     else button.removeAttribute('aria-label');
   }
 }
@@ -279,7 +338,7 @@ function renderAms(report, isPreview, connection) {
   const print = report.print || {};
   const ams = print.ams || {};
   const active = currentFilament(print);
-  const signature = JSON.stringify([ams, active, print.gcode_state, report.info?.module, isPreview, connection]);
+  const signature = JSON.stringify([ams, active, print.gcode_state, report.info?.module, isPreview, connection, serverUnavailable]);
   if (signature === lastAmsSignature) return;
   lastAmsSignature = signature;
   const container = byId('ams-units');
@@ -287,7 +346,9 @@ function renderAms(report, isPreview, connection) {
   const units = Array.isArray(ams.ams) ? ams.ams.filter(unit => unit && unit.id != null) : [];
   const exists = typeof ams.ams_exist_bits === 'string' && /^[\da-f]+$/i.test(ams.ams_exist_bits) ? parseInt(ams.ams_exist_bits, 16) : null;
   const visibleUnits = units.filter(unit => exists === null || Number(unit.id) >= 32 || (exists & (1 << Number(unit.id))) !== 0);
-  setText('ams-summary', isPreview ? 'DEMO DATA' : connection === 'disconnected' ? 'NOT CONNECTED' : connection !== 'connected' ? 'LAST REPORTED DATA' : `${visibleUnits.length} ${visibleUnits.length === 1 ? 'UNIT' : 'UNITS'}`);
+  byId('ams-summary').hidden = !isPreview && connection === 'disconnected' && !document.body.classList.contains('touch');
+  byId('ams-summary').dataset.state = isPreview ? 'demo' : serverUnavailable || connection !== 'connected' ? 'offline' : 'live';
+  setText('ams-summary', isPreview ? 'DEMO DATA' : serverUnavailable ? 'SERVER UNAVAILABLE' : connection === 'disconnected' ? 'NOT CONNECTED' : connection !== 'connected' ? 'LAST REPORTED DATA' : `${visibleUnits.length} ${visibleUnits.length === 1 ? 'UNIT' : 'UNITS'}`);
   if (!visibleUnits.length) {
     const empty = document.createElement('p');
     empty.className = 'ams-empty';
@@ -354,7 +415,7 @@ function render(device, report, isPreview, connection) {
   setText('job-name', print.subtask_name || print.gcode_file || 'No active job');
   setText('job-state', offline ? 'OFFLINE' : state ? stateLabel(state).toUpperCase() : 'WAITING');
   renderPreview(report, offline ? null : state, isPreview);
-  setText('job-title', offline ? 'Printer offline.' : state === 'RUNNING' ? 'A good idea, in progress.' : state === 'PAUSE' ? 'Print paused.' : state === 'FINISH' || state === 'SUCCESS' ? 'Print complete.' : 'Ready when you are.');
+  setText('job-title', offline ? 'Printer offline.' : state === 'RUNNING' ? 'Printing.' : state === 'PAUSE' ? 'Print paused.' : state === 'FINISH' || state === 'SUCCESS' ? 'Print complete.' : 'Ready.');
   setText('progress', validPercent ? Math.max(0, Math.min(100, Math.round(Number(percent)))) : '—');
   byId('progress-bar').style.width = validPercent ? `${Math.max(0, Math.min(100, Number(percent)))}%` : '0%';
   setText('remaining', duration(print.mc_remaining_time));
@@ -378,10 +439,8 @@ function render(device, report, isPreview, connection) {
   setText('purifier-fan', purifierPresent && typeof gear === 'number' ? fanModes[gear] || '—' : '—');
   const cloudLabel = connection === 'connected' ? 'Cloud connected' : connection === 'error' ? 'Cloud connection failed' : 'Cloud reconnecting';
   setText('mode-label', isPreview ? 'DEMO DATA' : cloudLabel.toUpperCase());
-  if (byId('top-connection')) setText('top-connection', isPreview ? 'Demo mode · not connected' : cloudLabel);
-  setText('side-connection', isPreview ? 'Demo mode · not connected' : cloudLabel);
   setText('metrics-note', isPreview ? 'EXAMPLE READINGS' : 'PRINTER READINGS');
-  setText('updated', isPreview ? 'EXAMPLE DATA · NOT CONNECTED' : report._updated_at ? `LAST UPDATE · ${new Date(report._updated_at * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})}` : 'WAITING FOR PRINTER DATA');
+  setText('updated', isPreview ? 'EXAMPLE DATA' : report._updated_at ? `LAST UPDATE · ${new Date(report._updated_at * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})}` : 'WAITING FOR PRINTER DATA');
   setText('refresh-detail', isPreview ? 'Demo data · checked every 5 sec' : report._updated_at ? `Report ${new Date(report._updated_at * 1000).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})} · checked every 5 sec` : 'Waiting for report · checked every 5 sec');
   renderAms(report, isPreview, connection);
   renderTelemetry(report, connection, isPreview, offline);
@@ -404,6 +463,7 @@ function showSnapshot() {
   demoButton.textContent = demoMode ? 'Exit demo' : 'Show demo';
   const connectButton = byId('connect-button');
   connectButton.disabled = serverUnavailable || !lastSnapshot;
+  connectButton.setAttribute('aria-label', hasSession ? 'Disconnect' : 'Connect printer');
   connectButton.innerHTML = hasSession ? '<i data-lucide="log-out"></i><span>Disconnect</span>' : '<i data-lucide="plus"></i><span>Connect printer</span>';
   const selector = byId('printer-select');
   selector.replaceChildren(...printers.map(device => new Option(device.name || device.model || device.id, device.id)));
@@ -430,11 +490,8 @@ function showSnapshot() {
   if (device) {
     render(device, snapshot.reports[device.id] || {}, demoMode, connection);
   } else {
-    const cloudLabel = connection === 'connected' ? 'Cloud connected' : connection === 'connecting' ? 'Cloud reconnecting' : connection === 'error' ? 'Cloud connection failed' : 'Not connected';
-    if (byId('top-connection')) setText('top-connection', cloudLabel);
-    setText('side-connection', cloudLabel);
     setText('printer-serial', '—');
-    setText('updated', hasSession ? 'WAITING FOR PRINTER DATA' : 'NOT CONNECTED');
+    setText('updated', hasSession ? 'WAITING FOR PRINTER DATA' : 'NO REPORT YET');
     renderAms({}, false, connection);
     renderTelemetry({}, connection, false, false);
     const title = serverUnavailable ? 'Local server unavailable' : connection === 'connected' ? 'No printers found' : connection === 'connecting' ? 'Connecting to Bambu Cloud' : connection === 'error' ? 'Cloud connection failed' : 'Connect your printer';
@@ -445,8 +502,6 @@ function showSnapshot() {
     byId('connect-prompt-button').hidden = false;
   }
   if (serverUnavailable) {
-    if (byId('top-connection')) setText('top-connection', 'Server unavailable');
-    setText('side-connection', demoMode ? 'Demo mode · server unavailable' : 'Server unavailable');
     setText('updated', 'LOCAL SERVER UNAVAILABLE');
     if (demoMode) setText('refresh-detail', 'Demo data · local server unavailable');
     if (device && !demoMode) {
@@ -457,6 +512,13 @@ function showSnapshot() {
         byId('preview-badge').hidden = false;
       }
     }
+  }
+  const connectionState = serverUnavailable ? 'unavailable' : ['connected', 'connecting', 'error'].includes(connection) ? connection : 'disconnected';
+  const connectionLabels = { connected: 'Cloud connected', connecting: 'Reconnecting', error: 'Cloud error', disconnected: 'Not connected', unavailable: 'Server unavailable' };
+  if (byId('top-connection')) setText('top-connection', connectionLabels[connectionState]);
+  if (byId('connection-indicator')) {
+    byId('connection-indicator').dataset.state = connectionState;
+    byId('connection-indicator').title = connectionLabels[connectionState];
   }
   if (window.lucide) lucide.createIcons();
 }
@@ -521,9 +583,25 @@ byId('demo-button').addEventListener('click', () => {
   showSnapshot();
 });
 if (byId('settings-button')) {
-  byId('settings-button').addEventListener('click', () => byId('settings-dialog').showModal());
-  byId('close-settings').addEventListener('click', () => byId('settings-dialog').close());
-  byId('settings-dialog').addEventListener('click', event => { if (event.target === byId('settings-dialog')) byId('settings-dialog').close(); });
+  const pages = { overview: 'Overview', filament: 'Filament', status: 'Status', settings: 'Settings' };
+  function showDesktopPage() {
+    const hash = location.hash.slice(1);
+    const name = hash === 'printer-details' ? 'status' : pages[hash] ? hash : 'overview';
+    document.querySelectorAll('[data-desktop-view]').forEach(view => { view.hidden = view.dataset.desktopView !== name; });
+    document.querySelectorAll('[data-desktop-page]').forEach(link => {
+      const active = link.dataset.desktopPage === name;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    setText('desktop-page-title', pages[name]);
+    setText('desktop-breadcrumb', pages[name]);
+    byId('desktop-date').hidden = name !== 'overview';
+    window.scrollTo(0, 0);
+  }
+  byId('settings-button').addEventListener('click', () => { location.hash = 'settings'; });
+  window.addEventListener('hashchange', showDesktopPage);
+  showDesktopPage();
 }
 function applyTheme(theme) {
   const value = theme === 'dark' ? 'dark' : 'light';

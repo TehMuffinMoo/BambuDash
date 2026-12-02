@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=2">
-  <link rel="stylesheet" href="/theme.css?v=13">
+  <link rel="stylesheet" href="/styles.css?v=3">
+  <link rel="stylesheet" href="/theme.css?v=16">
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
-  <script src="/app.js?v=27" defer></script>
+  <script src="/app.js?v=35" defer></script>
 </head>
 <body class="desktop">
   <div class="app-shell">
@@ -19,31 +19,31 @@
       <a class="brand" href="/" aria-label="BambuDash home"><span class="brand-mark"><i data-lucide="layers-2"></i></span><span>BambuDash<span class="brand-period">.</span></span></a>
       <div class="side-label">WORKSPACE</div>
       <nav class="side-nav" aria-label="Main navigation">
-        <a class="nav-item active" href="#dashboard"><i data-lucide="layout-dashboard"></i><span>Overview</span><span class="nav-dot"></span></a>
+        <a class="nav-item active" href="#overview" data-desktop-page="overview" aria-label="Overview" title="Overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+        <a class="nav-item" href="#filament" data-desktop-page="filament" aria-label="Filament" title="Filament"><i data-lucide="layers-2"></i><span>Filament</span></a>
+        <a class="nav-item" href="#status" data-desktop-page="status" aria-label="Status" title="Status"><i data-lucide="activity"></i><span>Status</span><span id="status-alert" class="nav-alert" hidden></span></a>
+        <a class="nav-item" href="#settings" data-desktop-page="settings" aria-label="Settings" title="Settings"><i data-lucide="settings-2"></i><span>Settings</span></a>
       </nav>
-      <div class="side-bottom">
-        <div class="side-indicator"><span class="status-dot"></span><span id="side-connection">Not connected</span></div>
-        <p>Your print space,<br>at a glance.</p>
-      </div>
     </aside>
 
     <main id="dashboard" class="main">
       <header class="topbar">
-        <div class="breadcrumbs"><span>Workspace</span><i data-lucide="chevron-right"></i><strong>Overview</strong></div>
-        <div class="top-actions"><span class="cloud-label"><i data-lucide="cloud"></i><span id="top-connection">Not connected</span></span><button class="icon-button" id="settings-button" type="button" aria-label="Settings" title="Settings"><i data-lucide="settings-2"></i></button><button class="button button-dark" id="connect-button"><i data-lucide="plus"></i><span>Connect printer</span></button></div>
+        <div class="breadcrumbs"><span>Workspace</span><i data-lucide="chevron-right"></i><strong id="desktop-breadcrumb">Overview</strong></div>
+        <div class="top-actions"><span id="connection-indicator" class="connection-indicator" role="status" data-state="disconnected"><span class="connection-dot" aria-hidden="true"></span><span id="top-connection">Not connected</span></span><select id="printer-select" aria-label="Select printer" hidden></select><button class="icon-button" id="settings-button" type="button" aria-label="Settings" title="Settings"><i data-lucide="settings-2"></i></button><button class="button button-dark" id="connect-button"><i data-lucide="plus"></i><span>Connect printer</span></button></div>
       </header>
 
       <div class="content">
         <p id="connection-message" class="settings-message" role="alert"></p>
         <div class="heading-row">
-          <div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR PRINT SPACE</div><h1>Overview<span class="heading-dot">.</span></h1><p class="subtitle">A little more clarity for everything you make.</p></div>
-          <div class="heading-date"><span id="today-day"></span><strong id="today-date"></strong></div>
+          <div><h1><span id="desktop-page-title">Overview</span><span class="heading-dot">.</span></h1></div>
+          <div class="heading-date" id="desktop-date"><span id="today-day"></span><strong id="today-date"></strong></div>
         </div>
 
+        <div id="desktop-overview" data-desktop-view="overview">
         <div id="connect-prompt" class="connect-prompt" role="status"><i data-lucide="printer"></i><h2 id="connect-prompt-title">Checking connection</h2><p id="connect-prompt-message">Connecting to the local dashboard.</p><button id="connect-prompt-button" class="button button-dark" type="button" hidden>Connect printer</button></div>
         <div id="printer-data" hidden>
-        <a id="printer-alert" class="printer-alert" href="#printer-details" role="status" hidden></a>
-        <div class="section-heading"><div><span class="section-index">01 /</span><h2>Printer overview</h2></div><div class="section-right"><select id="printer-select" aria-label="Select printer" hidden></select><span class="live-indicator"><span></span><span id="mode-label">NOT CONNECTED</span></span><button class="icon-button" id="refresh-button" title="Refresh status" aria-label="Refresh status"><i data-lucide="refresh-cw"></i></button></div></div>
+        <a id="printer-alert" class="printer-alert" href="#status" role="status" hidden></a>
+        <div class="section-heading"><div><span class="section-index">01 /</span><h2>Printer overview</h2></div><div class="section-right"><span id="mode-label" hidden></span><button class="icon-button" id="refresh-button" title="Refresh status" aria-label="Refresh status"><i data-lucide="refresh-cw"></i></button></div></div>
         <p class="refresh-detail" id="refresh-detail">Preview data · checked every 5 sec</p>
 
         <div class="dashboard-grid">
@@ -55,7 +55,7 @@
 
           <div class="right-column">
             <section class="job-panel" aria-labelledby="job-title">
-              <div class="job-heading"><div><div class="micro-label light">CURRENT JOB</div><h3 id="job-title">A good idea,<br>in progress<span>.</span></h3></div><span class="job-icon"><i data-lucide="move-up-right"></i></span></div>
+              <div class="job-heading"><div><div class="micro-label light">CURRENT JOB</div><h3 id="job-title">Printing<span>.</span></h3></div><span class="job-icon"><i data-lucide="move-up-right"></i></span></div>
               <div class="job-info"><div class="job-file-icon"><i data-lucide="box"></i></div><div class="job-file"><span>PRINT FILE</span><strong id="job-name">desktop-organizer.3mf</strong></div><span class="job-file-status" id="job-state">PRINTING</span></div>
               <div class="progress-heading"><span>Print progress</span><strong><span id="progress">68</span><small>%</small></strong></div>
               <div class="progress-track"><div id="progress-bar" class="progress-fill"></div></div>
@@ -70,21 +70,22 @@
             </section>
           </div>
         </div>
-        <section class="ams-section" aria-labelledby="ams-heading">
-          <div class="section-heading ams-heading"><div><span class="section-index">03 /</span><h2 id="ams-heading">Filament system</h2></div><span class="ams-summary" id="ams-summary">PREVIEW DATA</span></div>
+        <footer class="page-footer"><span id="updated">EXAMPLE DATA · NOT CONNECTED</span></footer>
+        </div>
+        </div>
+        <section class="ams-section desktop-view" data-desktop-view="filament" aria-label="Filament" hidden>
+          <div class="desktop-section-meta"><span class="ams-summary" id="ams-summary" hidden></span></div>
           <div id="ams-units" class="ams-units"></div>
         </section>
-        <section id="printer-details" class="printer-details" aria-labelledby="details-heading">
-          <div class="section-heading"><div><h2 id="details-heading">Printer status</h2></div></div>
-          <dl id="status-details" class="status-details"></dl>
+        <section id="printer-details" class="printer-details desktop-view" data-desktop-view="status" aria-label="Status" hidden>
+          <div class="desktop-section-meta"><span id="status-data-label" class="status-data-label" hidden></span></div>
+          <div id="status-details" class="status-details"></div>
         </section>
-        <footer class="page-footer"><span>MADE FOR THE MAKING.</span><span id="updated">EXAMPLE DATA · NOT CONNECTED</span><span>YOUR SPACE, YOUR PACE <span class="footer-star">✳</span></span></footer>
-        </div>
+        <section class="desktop-settings desktop-view" data-desktop-view="settings" aria-label="Settings" hidden><div class="settings-option"><label for="theme-select">Theme</label><select id="theme-select"><option value="light">Light</option><option value="dark">Dark</option></select></div><div class="settings-option"><label for="alert-codes">Alert codes</label><select id="alert-codes"><option value="hidden">Hidden</option><option value="shown">Shown</option></select></div><div class="settings-option update-option"><span>BambuDash <small id="update-status" role="status">Checking version...</small></span><div class="update-actions"><button id="check-updates" class="button button-outline" type="button">Check</button><button id="install-update" class="button button-dark" type="button" hidden>Install update</button></div></div><details class="advanced-settings"><summary>Advanced</summary><div class="settings-option"><span>Demo mode <small>Example data only</small></span><button id="demo-button" class="button button-outline" type="button">Show demo</button></div><div class="settings-option"><label for="update-channel">Update channel</label><select id="update-channel"><option value="stable">Stable</option><option value="prerelease">Prerelease</option></select></div></details><p id="settings-message" class="settings-message" role="status"></p></section>
       </div>
     </main>
   </div>
 
-  <dialog id="settings-dialog"><div class="settings-dialog-content"><div class="dialog-header"><h2>Settings</h2><button type="button" class="icon-button" id="close-settings" aria-label="Close settings"><i data-lucide="x"></i></button></div><div class="settings-option"><label for="theme-select">Theme</label><select id="theme-select"><option value="light">Light</option><option value="dark">Dark</option></select></div><div class="settings-option"><label for="alert-codes">Alert codes</label><select id="alert-codes"><option value="hidden">Hidden</option><option value="shown">Shown</option></select></div><div class="settings-option update-option"><span>BambuDash <small id="update-status" role="status">Checking version...</small></span><div class="update-actions"><button id="check-updates" class="button button-outline" type="button">Check</button><button id="install-update" class="button button-dark" type="button" hidden>Install update</button></div></div><details class="advanced-settings"><summary>Advanced</summary><div class="settings-option"><span>Demo mode <small>Example data only</small></span><button id="demo-button" class="button button-outline" type="button">Show demo</button></div><div class="settings-option"><label for="update-channel">Update channel</label><select id="update-channel"><option value="stable">Stable</option><option value="prerelease">Prerelease</option></select></div></details><p id="settings-message" class="settings-message" role="status"></p></div></dialog>
   <dialog id="connect-dialog"><form id="connect-form" method="dialog"><div class="dialog-header"><div><div class="micro-label">BAMBU CLOUD</div><h2>Connect your printer<span class="heading-dot">.</span></h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Close" title="Close"><i data-lucide="x"></i></button></div><p class="dialog-copy">Sign in to see your printers and live status. LAN-only mode is not required.</p><div class="form-field"><label for="region">Account region</label><select id="region"><option value="global">Global</option><option value="china">China</option></select></div><div id="email-fields"><div class="form-field"><label for="email">Bambu account email</label><div class="code-row"><input id="email" type="email" placeholder="you@example.com" autocomplete="email"><button type="button" id="send-code" class="button button-outline">Send code</button></div></div><div class="form-field"><label for="code">Verification code</label><input id="code" inputmode="numeric" placeholder="Enter code" autocomplete="one-time-code"></div></div><div id="token-fields" hidden><div class="form-field"><label for="token">Bambu Cloud access token</label><input id="token" type="password" placeholder="Paste your access token" autocomplete="off"></div></div><button type="button" class="text-button" id="toggle-auth">Use an access token instead</button><p class="form-message" id="form-message" role="status"></p><button class="button button-dark form-submit" type="submit" id="submit-connect">Connect to Bambu Cloud <i data-lucide="arrow-right"></i></button><label class="remember-option"><input id="remember-session" type="checkbox"><span>Remember this session on this device<br><small>Stores your cloud token unencrypted, accessible to this OS user.</small></span></label></form></dialog>
 </body>
 </html>
