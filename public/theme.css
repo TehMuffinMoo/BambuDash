@@ -130,7 +130,7 @@ input::placeholder{color:#66776c;opacity:1}
 .settings-row .select-control{max-width:45%}.settings-row .select-trigger{width:100%}
 .field .select-control,.form-field .select-control{display:flex;width:100%}.field .select-trigger,.form-field .select-trigger{width:100%}
 .desktop .section-right .select-trigger{min-width:0;max-width:150px;min-height:32px;font-size:11px}
-.quick-printer-switcher .select-control{min-width:0;width:125px}.quick-printer-switcher .select-trigger{display:flex;width:100%;min-width:0;padding:0 7px;border:0;background:transparent;color:#416a47;font-size:12px}.quick-printer-switcher .select-trigger::after{width:14px;height:14px;background-size:14px}
+.quick-printer-switcher .select-control{min-width:0;width:155px}.quick-printer-switcher .select-trigger{display:flex;width:100%;min-width:0;padding:0 7px;border:0;background:transparent;color:#416a47;font-size:12px}.quick-printer-switcher .select-trigger::after{width:14px;height:14px;background-size:14px}
 @media(max-width:600px){.quick-printer-switcher .select-control{width:80px}.quick-printer-switcher .select-trigger{gap:4px;font-size:10px}}
 :root[data-theme="dark"] .select-trigger{border-color:#60796a;background:#304436;color:#edf5ee}
 :root[data-theme="dark"] .select-trigger::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c2d2c5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
