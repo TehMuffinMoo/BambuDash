@@ -5,7 +5,7 @@
 - Added quick printer switching to the touchscreen navigation when multiple printers are available.
 - Replaced default dropdown menus with themed controls on desktop and touchscreen.
 - Enforced secure TLS protocol versions for printer connections.
-- Added an advanced update channel for opting in to prereleases, with automated development prereleases.
+- Added an advanced update channel for opting in to prereleases, with manual development prereleases and automatic main-to-dev synchronization.
 - Moved demo mode into advanced settings.
 
 ## 0.3.3
