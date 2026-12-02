@@ -37,6 +37,24 @@ document.getElementById('next-printer').addEventListener('click', () => {
 });
 document.getElementById('ams-prev').addEventListener('click', () => { amsIndex--; showAms(); });
 document.getElementById('ams-next').addEventListener('click', () => { amsIndex++; showAms(); });
+const amsUnits = document.getElementById('ams-units');
+let amsSwipe = null;
+amsUnits.addEventListener('pointerdown', event => {
+  if (!document.getElementById('page-filament').classList.contains('active')) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  amsSwipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
+});
+amsUnits.addEventListener('pointerup', event => {
+  if (!amsSwipe || event.pointerId !== amsSwipe.pointerId) return;
+  const distanceX = event.clientX - amsSwipe.startX;
+  const distanceY = event.clientY - amsSwipe.startY;
+  if (Math.abs(distanceX) > 48 && Math.abs(distanceX) > Math.abs(distanceY) * 1.25) {
+    amsIndex += distanceX < 0 ? 1 : -1;
+    showAms();
+  }
+  amsSwipe = null;
+});
+amsUnits.addEventListener('pointercancel', () => { amsSwipe = null; });
 new MutationObserver(showAms).observe(document.getElementById('ams-units'), { childList: true });
 showAms();
 
