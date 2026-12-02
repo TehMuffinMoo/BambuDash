@@ -569,11 +569,15 @@ byId('alert-codes').addEventListener('change', event => {
 let updateVersion = null;
 let updateInProgress = false;
 let installedVersion = null;
+let updateChannel = 'stable';
 function showUpdateStatus(status) {
   installedVersion = status.current;
+  updateChannel = status.channel || 'stable';
+  byId('update-channel').value = updateChannel;
+  syncSelect(byId('update-channel'));
   updateVersion = status.available ? status.latest : null;
   byId('install-update').hidden = !updateVersion;
-  const detail = status.state === 'error' ? status.message : status.available ? `Update v${status.latest} available` : status.latest ? 'Up to date' : 'No published releases';
+  const detail = status.state === 'error' ? status.message : status.available ? `Update v${status.latest} available` : status.newer_than_channel ? 'Installed version is newer than this channel' : status.latest ? 'Up to date' : 'No published releases';
   setText('update-status', `v${status.current} · ${detail}`);
 }
 async function readUpdateStatus() {
@@ -601,14 +605,35 @@ async function checkUpdates() {
   }
 }
 byId('check-updates').addEventListener('click', checkUpdates);
+byId('update-channel').addEventListener('change', async event => {
+  const selector = event.target;
+  selector.disabled = true;
+  byId('install-update').disabled = true;
+  byId('check-updates').disabled = true;
+  try {
+    const status = await request('/api/update/channel', { channel: selector.value });
+    showUpdateStatus(status);
+    await checkUpdates();
+  } catch (error) {
+    selector.value = updateChannel;
+    syncSelect(selector);
+    setText('update-status', `Could not change update channel: ${error.message}`);
+  } finally {
+    selector.disabled = updateInProgress;
+    byId('install-update').disabled = updateInProgress;
+    byId('check-updates').disabled = updateInProgress;
+  }
+});
 function watchUpdate(target) {
   updateInProgress = true;
+  byId('update-channel').disabled = true;
   byId('check-updates').disabled = true;
   byId('install-update').disabled = true;
   const started = Date.now();
   async function waitForUpdate() {
     if (Date.now() - started > 15 * 60 * 1000) {
       updateInProgress = false;
+      byId('update-channel').disabled = false;
       byId('check-updates').disabled = false;
       byId('install-update').disabled = false;
       setText('update-status', 'Update status unavailable. Check the server logs before retrying.');
@@ -618,6 +643,7 @@ function watchUpdate(target) {
       const status = await readUpdateStatus();
       if (status.state === 'error') {
         updateInProgress = false;
+        byId('update-channel').disabled = false;
         byId('check-updates').disabled = false;
         byId('install-update').disabled = false;
         showUpdateStatus(status);
@@ -625,6 +651,7 @@ function watchUpdate(target) {
       }
       if (status.state === 'idle' && status.current === target) {
         updateInProgress = false;
+        byId('update-channel').disabled = false;
         byId('check-updates').disabled = false;
         byId('install-update').disabled = false;
         showUpdateStatus(status);
@@ -644,6 +671,7 @@ byId('install-update').addEventListener('click', async () => {
   const target = updateVersion;
   if (!window.confirm(`Install BambuDash v${target} and restart? You may need to reconnect to Bambu Cloud if your session is not remembered.`)) return;
   updateInProgress = true;
+  byId('update-channel').disabled = true;
   byId('check-updates').disabled = true;
   byId('install-update').disabled = true;
   setText('update-status', `Installing v${target}...`);
@@ -651,6 +679,7 @@ byId('install-update').addEventListener('click', async () => {
     await request('/api/update/install', { version: target });
   } catch (error) {
     updateInProgress = false;
+    byId('update-channel').disabled = false;
     byId('check-updates').disabled = false;
     byId('install-update').disabled = false;
     setText('update-status', `Update failed: ${error.message}`);
@@ -769,7 +798,10 @@ function setActiveOption(control, index) {
   control.menu.querySelectorAll('.is-active').forEach(element => element.classList.remove('is-active'));
   item.classList.add('is-active');
   control.trigger.setAttribute('aria-activedescendant', item.id);
-  item.scrollIntoView({ block: 'nearest' });
+  const itemRect = item.getBoundingClientRect();
+  const menuRect = control.menu.getBoundingClientRect();
+  if (itemRect.top < menuRect.top) control.menu.scrollTop -= menuRect.top - itemRect.top;
+  else if (itemRect.bottom > menuRect.bottom) control.menu.scrollTop += itemRect.bottom - menuRect.bottom;
 }
 function showSelect(control) {
   closeSelect();

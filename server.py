@@ -409,7 +409,8 @@ class CloudSession:
 
 
 session = CloudSession()
-updates = updater.UpdateManager(ROOT)
+update_config = CONFIG_HOME / "bambudash" / ("updates-" + hashlib.sha256(os.fsencode(str(ROOT.resolve()))).hexdigest() + ".json")
+updates = updater.UpdateManager(ROOT, update_config)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -505,6 +506,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self.json_response({"ok": True})
             elif self.path == "/api/update/check":
                 self.json_response(updates.check())
+            elif self.path == "/api/update/channel":
+                self.json_response(updates.set_channel(data.get("channel")))
             elif self.path == "/api/update/install":
                 def restart():
                     self.server.restart_requested = True

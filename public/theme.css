@@ -12,6 +12,8 @@
 .settings-option select{min-width:120px;height:42px;padding:0 10px;border:1px solid #c9d6cb;border-radius:6px;background:#fff;color:#25342a}
 .settings-message{margin:0;padding:0;color:#a13725;font-size:12px;line-height:1.4}
 .settings-message:not(:empty){padding:12px 0}
+.advanced-settings{margin-top:12px}.advanced-settings summary{cursor:pointer;color:#52665a;font-size:12px;font-weight:700;padding:10px 0}.touch .advanced-settings{padding:0 18px;background:#fff;border-radius:8px}.advanced-settings .settings-row:last-child,.advanced-settings .settings-option:last-child{border:0}
+:root[data-theme="dark"] .touch .advanced-settings{background:#1d2c23}:root[data-theme="dark"] .advanced-settings summary{color:#c2d2c5}
 .update-option{flex-wrap:wrap}
 .update-option>span,.update-option>div:first-child{min-width:0;flex:1 1 150px}
 .update-actions{display:flex;gap:8px;align-items:center;padding:8px 0}

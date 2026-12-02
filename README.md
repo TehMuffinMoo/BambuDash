@@ -10,7 +10,7 @@ BambuDash is a local, read-only dashboard for Bambu Lab printers. It uses Bambu 
 - Printer alerts, print stage and speed, fans, Wi-Fi, nozzle, light, camera, and reported USB storage status.
 - AMS units, filament slots, and active filament.
 - Light and dark themes, and an optional demo mode with three selectable printers.
-- Version information and in-app updates from stable GitHub releases.
+- Version information and in-app updates from stable or optional prerelease GitHub releases.
 
 Available readings depend on the printer and its firmware. The dashboard checks for updates every five seconds. Local P2S print thumbnails require network access to the printer and its media; cloud print thumbnails come from Bambu Cloud.
 
@@ -57,13 +57,15 @@ Open http://127.0.0.1:8000 for the desktop dashboard or http://127.0.0.1:8000/to
 
 ### Updates
 
-Open **Settings** to see the installed version, check for a stable GitHub release, and install an available update. BambuDash also checks automatically while a dashboard is open. Installing an update restarts the server; a cloud session must be reconnected unless it was remembered.
+Open **Settings** to see the installed version, check for a GitHub release, and install an available update. The default channel is Stable; **Advanced > Update channel** can opt in to prereleases, which may be unstable. BambuDash also checks automatically while a dashboard is open. Installing an update restarts the server; a cloud session must be reconnected unless it was remembered.
+
+The Prerelease channel includes stable releases and development builds. Switching back to Stable does not downgrade an installed prerelease; the next newer stable release is offered when available, subject to the same fast-forward requirement for Git checkouts.
 
 Git checkouts must have a clean working tree and the release must be a fast-forward of the current branch. Copied installations are compared against their installed release before updating; modified files and conflicting local files are not overwritten. Installations from before versioned releases need to be updated manually once before they can use in-app updates.
 
 If an update changes dependencies, they are installed before the application files are updated. A failed update may therefore leave the Python environment changed; check the error and repair the environment if needed.
 
-For each release, update `VERSION` and [CHANGELOG.md](CHANGELOG.md), commit the changes, and publish a GitHub release with a matching tag such as `v0.1.0`. In-app updates use published stable releases, not drafts, prereleases, or unreleased commits.
+For each stable release, update `VERSION` and [CHANGELOG.md](CHANGELOG.md), commit the changes, and publish a GitHub release with a matching tag such as `v0.1.0`. Merge `main` back into `dev` after each stable release so development builds can fast-forward from it. Pushes to `dev` run tests and publish a prerelease tag on that commit, numbered from the next patch version and workflow run number (for example, `v0.1.1-dev.42` for source version `0.1.0`). The installed development tag and selected channel are recorded in the user's BambuDash configuration directory. Draft releases are never offered.
 
 ### Raspberry Pi touchscreen
 

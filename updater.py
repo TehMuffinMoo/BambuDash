@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 
 REPOSITORY = "https://github.com/TehMuffinMoo/BambuDash.git"
 RELEASE_API = "https://api.github.com/repos/TehMuffinMoo/BambuDash/releases/latest"
+RELEASES_API = "https://api.github.com/repos/TehMuffinMoo/BambuDash/releases"
 ARCHIVE_URL = "https://codeload.github.com/TehMuffinMoo/BambuDash/zip/refs/tags/"
 MAX_DOWNLOAD = 32 * 1024 * 1024
 MAX_CONTENTS = 100 * 1024 * 1024
@@ -29,15 +30,23 @@ class UpdateError(Exception):
 
 
 def version_tuple(value):
-    if not isinstance(value, str) or not re.fullmatch(r"(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})", value):
-        raise UpdateError("Release versions must use the form v1.2.3.")
-    return tuple(int(part) for part in value.split("."))
+    match = re.fullmatch(r"(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?", value) if isinstance(value, str) and len(value) <= 128 else None
+    if not match:
+        raise UpdateError("Release versions must use semantic versioning, such as v1.2.3 or v1.2.3-beta.1.")
+    prerelease = match.group(4)
+    identifiers = []
+    if prerelease:
+        for part in prerelease.split("."):
+            if part.isdigit() and len(part) > 1 and part.startswith("0"):
+                raise UpdateError("Numeric prerelease identifiers cannot have leading zeroes.")
+            identifiers.append((0, int(part)) if part.isdigit() else (1, part))
+    return (*map(int, match.group(1, 2, 3)), (0, tuple(identifiers)) if prerelease else (1, ()))
 
 
 def download(url, limit):
     request = urllib.request.Request(url, headers={
         "User-Agent": "BambuDash-updater",
-        "Accept": "application/vnd.github+json" if url == RELEASE_API else "application/zip",
+        "Accept": "application/vnd.github+json" if url.startswith(RELEASES_API) else "application/zip",
     })
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
@@ -53,7 +62,32 @@ def download(url, limit):
     return data
 
 
-def latest_release():
+def latest_release(channel="stable"):
+    if channel == "prerelease":
+        versions = []
+        for page in range(1, 11):
+            body = download(f"{RELEASES_API}?per_page=100&page={page}", 1024 * 1024)
+            try:
+                releases = json.loads(body)
+            except (TypeError, json.JSONDecodeError, UnicodeDecodeError) as error:
+                raise UpdateError("GitHub returned an invalid release response.") from error
+            if not isinstance(releases, list):
+                raise UpdateError("GitHub returned an invalid release response.")
+            for release in releases:
+                if not isinstance(release, dict) or release.get("draft") is not False or release.get("prerelease") not in (True, False):
+                    continue
+                tag = release.get("tag_name")
+                if isinstance(tag, str) and tag.startswith("v"):
+                    try:
+                        version_tuple(tag[1:])
+                        versions.append(tag[1:])
+                    except UpdateError:
+                        continue
+            if len(releases) < 100:
+                break
+        return max(versions, key=version_tuple) if versions else None
+    if channel != "stable":
+        raise UpdateError("Unknown update channel.")
     body = download(RELEASE_API, 1024 * 1024)
     if body is None:
         return None
@@ -66,7 +100,8 @@ def latest_release():
     tag = release.get("tag_name")
     if not isinstance(tag, str) or not tag.startswith("v"):
         raise UpdateError("The latest release does not have a version tag.")
-    version_tuple(tag[1:])
+    if version_tuple(tag[1:])[3][0] != 1:
+        raise UpdateError("The latest stable release has a prerelease version tag.")
     return tag[1:]
 
 
@@ -118,7 +153,13 @@ def release_files(version):
     except (zipfile.BadZipFile, RuntimeError, OSError, EOFError, ValueError, zlib.error) as error:
         raise UpdateError("The release archive could not be read.") from error
     expected = (version + "\n").encode()
-    if files.get("VERSION", (None,))[0] != expected or "server.py" not in files or "requirements.txt" not in files:
+    development = re.fullmatch(r"(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.([1-9]\d{0,8})-dev\.(0|[1-9]\d*)", version)
+    if development:
+        source_version = f"{development.group(1)}.{development.group(2)}.{int(development.group(3)) - 1}\n".encode()
+        expected_versions = (expected, source_version)
+    else:
+        expected_versions = (expected,)
+    if files.get("VERSION", (None,))[0] not in expected_versions or "server.py" not in files or "requirements.txt" not in files:
         raise UpdateError("The release archive is missing required files or has the wrong version.")
     return files
 
@@ -278,13 +319,54 @@ def install_dependencies(root, requirements):
 
 
 class UpdateManager:
-    def __init__(self, root):
+    def __init__(self, root, config_file=None):
         self.root = Path(root).resolve()
+        self.config_file = Path(config_file) if config_file else None
         self.lock = threading.Lock()
         self.latest = None
         self.state = "idle"
         self.message = ""
         self.target = None
+        self.channel = "stable"
+        self.installed = None
+        if self.config_file and self.config_file.exists():
+            try:
+                settings = json.loads(self.config_file.read_text(encoding="utf-8"))
+                if not isinstance(settings, dict) or settings.get("channel", "stable") not in ("stable", "prerelease"):
+                    raise ValueError("Invalid update settings")
+                self.channel = settings.get("channel", "stable")
+                self.installed = settings.get("installed")
+                if self.installed is not None:
+                    version_tuple(self.installed["version"])
+                    version_tuple(self.installed["source"])
+            except (OSError, ValueError, TypeError, KeyError, UpdateError) as error:
+                raise UpdateError("Could not read update settings.") from error
+
+    def save_settings(self):
+        if not self.config_file:
+            raise UpdateError("Update settings cannot be saved on this installation.")
+        try:
+            write_file(self.config_file, json.dumps({"channel": self.channel, "installed": self.installed}).encode(), 0o600)
+        except OSError as error:
+            raise UpdateError("Could not save update settings.") from error
+
+    def set_channel(self, channel):
+        if channel not in ("stable", "prerelease"):
+            raise UpdateError("Unknown update channel.")
+        with self.lock:
+            if self.state in ("installing", "restarting"):
+                raise UpdateError("An update is already in progress.")
+            previous = self.channel
+            self.channel = channel
+            try:
+                self.save_settings()
+            except UpdateError:
+                self.channel = previous
+                raise
+            self.latest = None
+            self.state = "idle"
+            self.message = ""
+        return self.status()
 
     def current_version(self):
         try:
@@ -292,6 +374,9 @@ class UpdateManager:
         except OSError as error:
             raise UpdateError("The installed version could not be read.") from error
         version_tuple(value)
+        if self.installed and self.installed.get("source") == value:
+            if not (self.root / ".git").exists() or git(self.root, "rev-parse", "HEAD").stdout.strip() == self.installed.get("commit"):
+                return self.installed["version"]
         return value
 
     def status(self):
@@ -301,15 +386,20 @@ class UpdateManager:
                 "current": current,
                 "latest": self.latest,
                 "available": bool(self.latest and version_tuple(self.latest) > version_tuple(current)),
+                "newer_than_channel": bool(self.latest and version_tuple(current) > version_tuple(self.latest)),
                 "state": self.state,
                 "message": self.message,
                 "target": self.target,
+                "channel": self.channel,
             }
 
     def check(self):
-        latest = latest_release()
         with self.lock:
-            self.latest = latest
+            channel = self.channel
+        latest = latest_release(channel)
+        with self.lock:
+            if channel == self.channel:
+                self.latest = latest
         return self.status()
 
     def start(self, target, restart):
@@ -344,6 +434,9 @@ class UpdateManager:
             os.close(descriptor)
             current = self.current_version()
             new_files = release_files(target)
+            source_version = new_files["VERSION"][0].decode("utf-8").strip()
+            if target != source_version or self.installed:
+                self.save_settings()
             if (self.root / ".git").exists():
                 prepare_git_install(self.root, target, new_files)
                 dependencies_changed = install_dependencies(self.root, new_files["requirements.txt"][0])
@@ -354,6 +447,11 @@ class UpdateManager:
                 check_copied_install(self.root, old_files, new_files)
                 dependencies_changed = install_dependencies(self.root, new_files["requirements.txt"][0])
                 update_copied_install(self.root, old_files, new_files)
+            if target != source_version or self.installed:
+                self.installed = {"version": target, "source": source_version} if target != source_version else None
+                if self.installed and (self.root / ".git").exists():
+                    self.installed["commit"] = git(self.root, "rev-parse", "HEAD").stdout.strip()
+                self.save_settings()
             # Flush new files to disk so a power cut right after the restart can't leave empty files.
             if hasattr(os, "sync"):
                 os.sync()
