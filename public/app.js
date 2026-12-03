@@ -29,6 +29,7 @@ const preview = {
   }
 };
 Object.assign(preview.reports['DEMO-P2S'].print, {
+  aux: '2000000000',
   stg_cur: 0, spd_lvl: 2, spd_mag: 100, cooling_fan_speed: '12',
   big_fan1_speed: '6', big_fan2_speed: '4', wifi_signal: '-52dBm',
   nozzle_diameter: '0.4', lights_report: [{ node: 'chamber_light', mode: 'on' }],
@@ -428,10 +429,33 @@ function render(device, report, isPreview, connection) {
   setText('bed', print.bed_temper == null ? '—' : Math.round(Number(print.bed_temper)));
   setText('bed-target', temperature(print.bed_target_temper));
   const packedChamber = print.device?.ctc?.info?.temp;
-  const chamber = packedChamber != null && Number.isFinite(Number(packedChamber)) ? Number(packedChamber) & 0xffff : print.chamber_temper ?? print.info?.temp;
-  setText('chamber', chamber == null || !Number.isFinite(Number(chamber)) ? '—' : Math.round(Number(chamber)));
+  const packedChamberReported = packedChamber != null && packedChamber !== '' && Number.isFinite(Number(packedChamber));
+  const chamber = packedChamberReported ? Number(packedChamber) & 0xffff : print.chamber_temper ?? print.info?.temp;
+  const chamberPresent = chamber != null && chamber !== '' && Number.isFinite(Number(chamber));
+  const desktopChamberMetric = byId('chamber').closest('.metric');
+  if (desktopChamberMetric) {
+    desktopChamberMetric.hidden = !chamberPresent;
+    desktopChamberMetric.parentElement.classList.toggle('without-chamber-temp', !chamberPresent);
+  }
+  const touchChamberMetric = document.querySelector('.temperature-strip .temp-icon.chamber')?.parentElement;
+  if (touchChamberMetric) {
+    touchChamberMetric.hidden = !chamberPresent;
+    touchChamberMetric.parentElement.classList.toggle('without-chamber-temp', !chamberPresent);
+  }
+  setText('chamber', chamberPresent ? Math.round(Number(chamber)) : '—');
   const aux = print.aux;
-  const purifierPresent = typeof aux !== 'string' || !/^[\da-f]+$/i.test(aux) || (BigInt(`0x${aux}`) & (1n << 37n)) !== 0n;
+  const auxReported = typeof aux === 'string' && /^[\da-f]+$/i.test(aux);
+  const purifierPresent = auxReported && (BigInt(`0x${aux}`) & (1n << 37n)) !== 0n;
+  const desktopAirMetric = document.querySelector('.air-metric');
+  if (desktopAirMetric) {
+    desktopAirMetric.hidden = !purifierPresent;
+    desktopAirMetric.parentElement.classList.toggle('without-air-purifier', !purifierPresent);
+  }
+  const touchAirMetric = document.querySelector('.temperature-strip .temp-icon.air')?.parentElement;
+  if (touchAirMetric) {
+    touchAirMetric.hidden = !purifierPresent;
+    touchAirMetric.parentElement.classList.toggle('without-air-purifier', !purifierPresent);
+  }
   const particulate = print.device?.aps?.pm;
   setText('air-quality', purifierPresent && typeof particulate === 'number' && Number.isFinite(particulate) && particulate >= 0 ? particulate : '—');
   const gear = print.device?.aps?.gear;

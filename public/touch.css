@@ -68,6 +68,9 @@ dialog{border:0;border-radius:8px;padding:0;width:min(480px,calc(100% - 24px));m
 #page-filament .ams-unit-header h3{margin:0;font-size:18px}
 #page-filament .ams-unit-meta{font-size:14px;text-align:right}
 #page-filament .ams-unit-label,#page-filament .ams-housing-top,#page-filament .ams-housing-base{display:none}
+#page-overview .temperature-strip.without-air-purifier{grid-template-columns:repeat(3,minmax(0,1fr))}
+#page-overview .temperature-strip.without-chamber-temp:not(.without-air-purifier){grid-template-columns:repeat(3,minmax(0,1fr))}
+#page-overview .temperature-strip.without-chamber-temp.without-air-purifier{grid-template-columns:repeat(2,minmax(0,1fr))}
 #page-filament .ams-housing{padding:8px}
 #page-filament .ams-slots{grid-auto-rows:minmax(210px,auto);overflow-y:auto}
 #page-filament .ams-slot{padding:9px}
