@@ -202,6 +202,50 @@ class SavedSessionTests(unittest.TestCase):
 
 
 class PreviewTests(unittest.TestCase):
+    def test_cloud_preview_download_validates_host_format_and_size(self):
+        image = b"\x89PNG\r\n\x1a\nexample"
+        url = "https://or-cloud-model-prod.s3.us-west-2.amazonaws.com/image.png"
+        with patch("server.urllib.request.build_opener") as build:
+            response = build.return_value.open.return_value.__enter__.return_value
+            response.read.return_value = image
+            self.assertEqual(server.download_cloud_preview(url), image)
+            response.read.assert_called_with(printer_media.MAX_IMAGE_SIZE + 1)
+            response.read.return_value = b"not an image"
+            with self.assertRaises(ValueError):
+                server.download_cloud_preview(url)
+            response.read.return_value = b"\x89PNG\r\n\x1a\n" + b"x" * printer_media.MAX_IMAGE_SIZE
+            with self.assertRaises(ValueError):
+                server.download_cloud_preview(url)
+            with self.assertRaises(ValueError):
+                server.download_cloud_preview("https://127.0.0.1/image.png")
+            with self.assertRaises(ValueError):
+                server.download_cloud_preview("https://or-cloud-model-prod.s3.us-west-2.amazonaws.com:444/image.png")
+
+    def test_cloud_preview_is_cached_for_same_origin_cropping(self):
+        session = server.CloudSession()
+        client = object()
+        session.client = client
+        session.reports = {"printer": {"print": {"gcode_state": "RUNNING", "task_id": "42"}}}
+        session.preview_jobs = {"printer": ("42", "loading", 0)}
+        image = b"\x89PNG\r\n\x1a\nexample"
+        hits = [{"id": 42, "deviceId": "printer", "cover": "https://or-cloud-model-prod.s3.us-west-2.amazonaws.com/image.png"}]
+        with patch.object(server, "cloud_request", return_value={"hits": hits}), patch.object(server, "download_cloud_preview", return_value=image):
+            session.load_preview(client, "printer", "42", "token", "global")
+        self.assertEqual(session.preview_images["printer"], image)
+        self.assertTrue(session.reports["printer"]["_preview_url"].startswith("/api/preview/printer?v="))
+
+    def test_cloud_preview_falls_back_to_original_when_download_fails(self):
+        session = server.CloudSession()
+        client = object()
+        session.client = client
+        session.reports = {"printer": {"print": {"task_id": "42"}}}
+        session.preview_jobs = {"printer": ("42", "loading", 0)}
+        cover = "https://or-cloud-model-prod.s3.us-west-2.amazonaws.com/image.png"
+        with patch.object(server, "cloud_request", return_value={"hits": [{"id": 42, "deviceId": "printer", "cover": cover}]}), patch.object(server, "download_cloud_preview", side_effect=OSError("unavailable")):
+            session.load_preview(client, "printer", "42", "token", "global")
+        self.assertEqual(session.reports["printer"]["_preview_url"], cover)
+        self.assertNotIn("printer", session.preview_images)
+
     def test_extracts_only_active_plate_from_sliced_package(self):
         image = b"\x89PNG\r\n\x1a\nactive plate"
         archive = io.BytesIO()

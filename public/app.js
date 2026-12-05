@@ -12,9 +12,40 @@ let hmsPrinters = '';
 let pageVersion = null;
 const themeKey = 'bambudash-theme';
 const alertCodesKey = 'bambudash-alert-codes';
+const printerRotationKey = 'bambudash-printer-rotation';
+const printerRotationScopeKey = 'bambudash-printer-rotation-scope';
 let showAlertCodes = false;
 const selectControls = new WeakMap();
 let openSelect = null;
+let printerRotationSeconds = 0;
+let printerRotationTimer = null;
+let printerRotationScope = 'all';
+let rotationPrinters = [];
+
+function activePrint(state) {
+  return ['RUNNING', 'PREPARE', 'PAUSE'].includes(state);
+}
+function resetPrinterRotation() {
+  clearInterval(printerRotationTimer);
+  printerRotationTimer = null;
+  if (!printerRotationSeconds || rotationPrinters.length < 2) return;
+  printerRotationTimer = setInterval(() => {
+    const index = rotationPrinters.indexOf(selectedPrinter);
+    const snapshot = demoMode ? preview : lastSnapshot;
+    for (let offset = 1; offset <= rotationPrinters.length; offset++) {
+      const id = rotationPrinters[(index + offset) % rotationPrinters.length];
+      const device = snapshot.devices.find(item => item.id === id);
+      const state = snapshot.reports[id]?.print?.gcode_state || device?.print_status;
+      if (printerRotationScope === 'all' || (device?.online !== false && activePrint(state))) {
+        if (id !== selectedPrinter) {
+          selectedPrinter = id;
+          showSnapshot();
+        }
+        break;
+      }
+    }
+  }, printerRotationSeconds * 1000);
+}
 
 const preview = {
   devices: [
@@ -29,6 +60,7 @@ const preview = {
   }
 };
 Object.assign(preview.reports['DEMO-P2S'].print, {
+  aux: '2000000000',
   stg_cur: 0, spd_lvl: 2, spd_mag: 100, cooling_fan_speed: '12',
   big_fan1_speed: '6', big_fan2_speed: '4', wifi_signal: '-52dBm',
   nozzle_diameter: '0.4', lights_report: [{ node: 'chamber_light', mode: 'on' }],
@@ -316,7 +348,7 @@ function fitPrintPreview() {
 }
 function renderPreview(report, state, isPreview) {
   const image = byId('job-preview');
-  const active = ['RUNNING', 'PREPARE', 'PAUSE'].includes(state);
+  const active = activePrint(state);
   const url = active && (!isPreview || report._preview_url) ? report._preview_url : null;
   if (url) {
     if (image.dataset.url !== url) {
@@ -428,10 +460,33 @@ function render(device, report, isPreview, connection) {
   setText('bed', print.bed_temper == null ? '—' : Math.round(Number(print.bed_temper)));
   setText('bed-target', temperature(print.bed_target_temper));
   const packedChamber = print.device?.ctc?.info?.temp;
-  const chamber = packedChamber != null && Number.isFinite(Number(packedChamber)) ? Number(packedChamber) & 0xffff : print.chamber_temper ?? print.info?.temp;
-  setText('chamber', chamber == null || !Number.isFinite(Number(chamber)) ? '—' : Math.round(Number(chamber)));
+  const packedChamberReported = packedChamber != null && packedChamber !== '' && Number.isFinite(Number(packedChamber));
+  const chamber = packedChamberReported ? Number(packedChamber) & 0xffff : print.chamber_temper ?? print.info?.temp;
+  const chamberPresent = chamber != null && chamber !== '' && Number.isFinite(Number(chamber));
+  const desktopChamberMetric = byId('chamber').closest('.metric');
+  if (desktopChamberMetric) {
+    desktopChamberMetric.hidden = !chamberPresent;
+    desktopChamberMetric.parentElement.classList.toggle('without-chamber-temp', !chamberPresent);
+  }
+  const touchChamberMetric = document.querySelector('.temperature-strip .temp-icon.chamber')?.parentElement;
+  if (touchChamberMetric) {
+    touchChamberMetric.hidden = !chamberPresent;
+    touchChamberMetric.parentElement.classList.toggle('without-chamber-temp', !chamberPresent);
+  }
+  setText('chamber', chamberPresent ? Math.round(Number(chamber)) : '—');
   const aux = print.aux;
-  const purifierPresent = typeof aux !== 'string' || !/^[\da-f]+$/i.test(aux) || (BigInt(`0x${aux}`) & (1n << 37n)) !== 0n;
+  const auxReported = typeof aux === 'string' && /^[\da-f]+$/i.test(aux);
+  const purifierPresent = auxReported && (BigInt(`0x${aux}`) & (1n << 37n)) !== 0n;
+  const desktopAirMetric = document.querySelector('.air-metric');
+  if (desktopAirMetric) {
+    desktopAirMetric.hidden = !purifierPresent;
+    desktopAirMetric.parentElement.classList.toggle('without-air-purifier', !purifierPresent);
+  }
+  const touchAirMetric = document.querySelector('.temperature-strip .temp-icon.air')?.parentElement;
+  if (touchAirMetric) {
+    touchAirMetric.hidden = !purifierPresent;
+    touchAirMetric.parentElement.classList.toggle('without-air-purifier', !purifierPresent);
+  }
   const particulate = print.device?.aps?.pm;
   setText('air-quality', purifierPresent && typeof particulate === 'number' && Number.isFinite(particulate) && particulate >= 0 ? particulate : '—');
   const gear = print.device?.aps?.gear;
@@ -458,6 +513,11 @@ function showSnapshot() {
   if (hasSession) demoMode = false;
   const snapshot = demoMode ? preview : lastSnapshot;
   const printers = demoMode || hasSession ? snapshot.devices : [];
+  const printerIds = printers.map(device => device.id);
+  if (JSON.stringify(printerIds) !== JSON.stringify(rotationPrinters)) {
+    rotationPrinters = printerIds;
+    resetPrinterRotation();
+  }
   const demoButton = byId('demo-button');
   demoButton.disabled = hasSession || (!demoMode && (serverUnavailable || !lastSnapshot));
   demoButton.textContent = demoMode ? 'Exit demo' : 'Show demo';
@@ -644,6 +704,60 @@ byId('alert-codes').addEventListener('change', event => {
   }
   showSnapshot();
 });
+function applyPrinterRotation(value) {
+  const selector = byId('printer-rotation');
+  selector.value = value;
+  if (!selector.value) selector.value = '0';
+  printerRotationSeconds = Number(selector.value);
+  syncSelect(selector);
+  resetPrinterRotation();
+}
+try {
+  applyPrinterRotation(localStorage.getItem(printerRotationKey) || '0');
+} catch (error) {
+  console.warn('Could not load the printer rotation preference:', error);
+  setText('settings-message', 'Printer rotation preference could not be loaded on this device.');
+  applyPrinterRotation('0');
+}
+byId('printer-rotation').addEventListener('change', event => {
+  applyPrinterRotation(event.target.value);
+  try {
+    localStorage.setItem(printerRotationKey, event.target.value);
+    setText('settings-message', '');
+  } catch (error) {
+    console.warn('Could not save the printer rotation preference:', error);
+    setText('settings-message', 'Printer rotation preference could not be saved on this device.');
+  }
+});
+window.addEventListener('storage', event => {
+  if (event.key === printerRotationKey) applyPrinterRotation(event.newValue || '0');
+});
+function applyPrinterRotationScope(value) {
+  printerRotationScope = value === 'active' ? 'active' : 'all';
+  byId('printer-rotation-scope').value = printerRotationScope;
+  syncSelect(byId('printer-rotation-scope'));
+  resetPrinterRotation();
+}
+try {
+  applyPrinterRotationScope(localStorage.getItem(printerRotationScopeKey));
+} catch (error) {
+  console.warn('Could not load the printer rotation scope:', error);
+  setText('settings-message', 'Printer rotation scope could not be loaded on this device.');
+  applyPrinterRotationScope('all');
+}
+byId('printer-rotation-scope').addEventListener('change', event => {
+  applyPrinterRotationScope(event.target.value);
+  try {
+    localStorage.setItem(printerRotationScopeKey, printerRotationScope);
+    setText('settings-message', '');
+  } catch (error) {
+    console.warn('Could not save the printer rotation scope:', error);
+    setText('settings-message', 'Printer rotation scope could not be saved on this device.');
+  }
+});
+window.addEventListener('storage', event => {
+  if (event.key === printerRotationScopeKey) applyPrinterRotationScope(event.newValue);
+});
 let updateVersion = null;
 let updateInProgress = false;
 let installedVersion = null;
@@ -823,6 +937,7 @@ byId('job-preview').addEventListener('error', () => {
 });
 function selectPrinter(event) {
   selectedPrinter = event.target.value;
+  resetPrinterRotation();
   showSnapshot();
   refresh();
 }
