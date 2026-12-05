@@ -10,9 +10,11 @@ BambuDash is a local, read-only dashboard for Bambu Lab printers. It uses Bambu 
 - Printer alerts, print stage and speed, fans, Wi-Fi, nozzle, light, camera, and reported USB storage status.
 - AMS units, filament slots, and active filament.
 - Light and dark themes, and an optional demo mode with three selectable printers.
+- Optional automatic switching between printers at a configurable interval.
 - Version information and in-app updates from stable or optional prerelease GitHub releases.
 
 Available readings depend on the printer and its firmware. The dashboard checks for updates every five seconds. Local P2S print thumbnails require network access to the printer and its media; cloud print thumbnails come from Bambu Cloud.
+Supported cloud thumbnails are cached locally so transparent margins can be trimmed; other cloud thumbnails are displayed directly.
 
 ## Screenshots
 
@@ -54,6 +56,8 @@ python -m venv .venv
 ```
 
 Open http://127.0.0.1:8000 for the desktop dashboard or http://127.0.0.1:8000/touch.html for the touchscreen view. Select **Connect printer**, choose your region, and sign in with an email verification code or an existing Bambu Cloud access token.
+
+In **Settings**, choose an **Auto-switch printers** interval to cycle through multiple printers. It is off by default, applies to demo mode too, and is saved in the browser. Selecting a printer manually restarts the interval.
 
 ### Updates
 

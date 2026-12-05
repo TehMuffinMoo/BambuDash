@@ -46,6 +46,39 @@ HEADERS = {
     "X-BBL-Language": "en-US",
 }
 
+PREVIEW_HOSTS = frozenset({
+    "makerworld.bblmw.com",
+    "or-cloud-model-prod.s3.us-west-2.amazonaws.com",
+})
+
+
+class NoPreviewRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def preview_image_type(image):
+    if image.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if image.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if image.startswith(b"RIFF") and image[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def download_cloud_preview(url):
+    parsed = urllib.parse.urlsplit(url)
+    if (parsed.scheme != "https" or parsed.hostname not in PREVIEW_HOSTS
+            or parsed.username or parsed.password or parsed.port not in (None, 443)):
+        raise ValueError("Cloud preview host is not supported")
+    opener = urllib.request.build_opener(NoPreviewRedirects())
+    with opener.open(url, timeout=15) as response:
+        image = response.read(printer_media.MAX_IMAGE_SIZE + 1)
+    if len(image) > printer_media.MAX_IMAGE_SIZE or not preview_image_type(image):
+        raise ValueError("Cloud preview has an unsupported format or size")
+    return image
+
 
 def cloud_request(path, data=None, token=None, region="global", allow_empty=False):
     headers = HEADERS.copy()
@@ -355,6 +388,7 @@ class CloudSession:
 
     def load_preview(self, client, serial, task, token, region):
         cover = None
+        image = None
         try:
             tasks = cloud_request("/v1/user-service/my/tasks", token=token, region=region).get("hits", [])
             with self.lock:
@@ -367,11 +401,21 @@ class CloudSession:
                     cover = candidate
         except (ValueError, TypeError, AttributeError):
             pass
+        if cover:
+            try:
+                image = download_cloud_preview(cover)
+            except (OSError, ValueError) as error:
+                print(f"Could not load cloud preview locally: {type(error).__name__}", flush=True)
         with self.lock:
             current = self.preview_jobs.get(serial)
             if client is self.client and current and current[0] == task:
                 self.preview_jobs[serial] = (task, "done", time.time())
-                if cover:
+                if image:
+                    self.preview_images[serial] = image
+                    version = hashlib.sha256(image).hexdigest()[:16]
+                    self.reports[serial]["_preview_url"] = f"/api/preview/{urllib.parse.quote(serial, safe='')}?v={version}"
+                    self.reports[serial]["_preview_status"] = "ready"
+                elif cover:
                     self.reports[serial]["_preview_url"] = cover
                     self.reports[serial]["_preview_status"] = "ready"
                 else:
@@ -435,7 +479,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not image:
                 return self.json_response({"error": "Preview unavailable"}, 404)
             self.send_response(200)
-            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Type", preview_image_type(image) or "application/octet-stream")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(image)))
             self.end_headers()

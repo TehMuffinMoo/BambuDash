@@ -12,9 +12,24 @@ let hmsPrinters = '';
 let pageVersion = null;
 const themeKey = 'bambudash-theme';
 const alertCodesKey = 'bambudash-alert-codes';
+const printerRotationKey = 'bambudash-printer-rotation';
 let showAlertCodes = false;
 const selectControls = new WeakMap();
 let openSelect = null;
+let printerRotationSeconds = 0;
+let printerRotationTimer = null;
+let rotationPrinters = [];
+
+function resetPrinterRotation() {
+  clearInterval(printerRotationTimer);
+  printerRotationTimer = null;
+  if (!printerRotationSeconds || rotationPrinters.length < 2) return;
+  printerRotationTimer = setInterval(() => {
+    const index = rotationPrinters.indexOf(selectedPrinter);
+    selectedPrinter = rotationPrinters[(index + 1) % rotationPrinters.length];
+    showSnapshot();
+  }, printerRotationSeconds * 1000);
+}
 
 const preview = {
   devices: [
@@ -482,6 +497,11 @@ function showSnapshot() {
   if (hasSession) demoMode = false;
   const snapshot = demoMode ? preview : lastSnapshot;
   const printers = demoMode || hasSession ? snapshot.devices : [];
+  const printerIds = printers.map(device => device.id);
+  if (JSON.stringify(printerIds) !== JSON.stringify(rotationPrinters)) {
+    rotationPrinters = printerIds;
+    resetPrinterRotation();
+  }
   const demoButton = byId('demo-button');
   demoButton.disabled = hasSession || (!demoMode && (serverUnavailable || !lastSnapshot));
   demoButton.textContent = demoMode ? 'Exit demo' : 'Show demo';
@@ -668,6 +688,34 @@ byId('alert-codes').addEventListener('change', event => {
   }
   showSnapshot();
 });
+function applyPrinterRotation(value) {
+  const selector = byId('printer-rotation');
+  selector.value = value;
+  if (!selector.value) selector.value = '0';
+  printerRotationSeconds = Number(selector.value);
+  syncSelect(selector);
+  resetPrinterRotation();
+}
+try {
+  applyPrinterRotation(localStorage.getItem(printerRotationKey) || '0');
+} catch (error) {
+  console.warn('Could not load the printer rotation preference:', error);
+  setText('settings-message', 'Printer rotation preference could not be loaded on this device.');
+  applyPrinterRotation('0');
+}
+byId('printer-rotation').addEventListener('change', event => {
+  applyPrinterRotation(event.target.value);
+  try {
+    localStorage.setItem(printerRotationKey, event.target.value);
+    setText('settings-message', '');
+  } catch (error) {
+    console.warn('Could not save the printer rotation preference:', error);
+    setText('settings-message', 'Printer rotation preference could not be saved on this device.');
+  }
+});
+window.addEventListener('storage', event => {
+  if (event.key === printerRotationKey) applyPrinterRotation(event.newValue || '0');
+});
 let updateVersion = null;
 let updateInProgress = false;
 let installedVersion = null;
@@ -847,6 +895,7 @@ byId('job-preview').addEventListener('error', () => {
 });
 function selectPrinter(event) {
   selectedPrinter = event.target.value;
+  resetPrinterRotation();
   showSnapshot();
   refresh();
 }
