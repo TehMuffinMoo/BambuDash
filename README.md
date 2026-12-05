@@ -57,7 +57,7 @@ python -m venv .venv
 
 Open http://127.0.0.1:8000 for the desktop dashboard or http://127.0.0.1:8000/touch.html for the touchscreen view. Select **Connect printer**, choose your region, and sign in with an email verification code or an existing Bambu Cloud access token.
 
-In **Settings**, choose an **Auto-switch printers** interval to cycle through multiple printers. It is off by default, applies to demo mode too, and is saved in the browser. Selecting a printer manually restarts the interval.
+In **Settings**, choose an **Auto-switch printers** interval to cycle through multiple printers. It is off by default, applies to demo mode too, and is saved in the browser. Set **Auto-switch scope** to **Active printers** to include only online printers that are printing, preparing, or paused. If none are active, the current selection stays in place. Selecting a printer manually restarts the interval.
 
 ### Updates
 

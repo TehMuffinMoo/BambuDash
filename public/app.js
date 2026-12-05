@@ -13,21 +13,37 @@ let pageVersion = null;
 const themeKey = 'bambudash-theme';
 const alertCodesKey = 'bambudash-alert-codes';
 const printerRotationKey = 'bambudash-printer-rotation';
+const printerRotationScopeKey = 'bambudash-printer-rotation-scope';
 let showAlertCodes = false;
 const selectControls = new WeakMap();
 let openSelect = null;
 let printerRotationSeconds = 0;
 let printerRotationTimer = null;
+let printerRotationScope = 'all';
 let rotationPrinters = [];
 
+function activePrint(state) {
+  return ['RUNNING', 'PREPARE', 'PAUSE'].includes(state);
+}
 function resetPrinterRotation() {
   clearInterval(printerRotationTimer);
   printerRotationTimer = null;
   if (!printerRotationSeconds || rotationPrinters.length < 2) return;
   printerRotationTimer = setInterval(() => {
     const index = rotationPrinters.indexOf(selectedPrinter);
-    selectedPrinter = rotationPrinters[(index + 1) % rotationPrinters.length];
-    showSnapshot();
+    const snapshot = demoMode ? preview : lastSnapshot;
+    for (let offset = 1; offset <= rotationPrinters.length; offset++) {
+      const id = rotationPrinters[(index + offset) % rotationPrinters.length];
+      const device = snapshot.devices.find(item => item.id === id);
+      const state = snapshot.reports[id]?.print?.gcode_state || device?.print_status;
+      if (printerRotationScope === 'all' || (device?.online !== false && activePrint(state))) {
+        if (id !== selectedPrinter) {
+          selectedPrinter = id;
+          showSnapshot();
+        }
+        break;
+      }
+    }
   }, printerRotationSeconds * 1000);
 }
 
@@ -332,7 +348,7 @@ function fitPrintPreview() {
 }
 function renderPreview(report, state, isPreview) {
   const image = byId('job-preview');
-  const active = ['RUNNING', 'PREPARE', 'PAUSE'].includes(state);
+  const active = activePrint(state);
   const url = active && (!isPreview || report._preview_url) ? report._preview_url : null;
   if (url) {
     if (image.dataset.url !== url) {
@@ -715,6 +731,32 @@ byId('printer-rotation').addEventListener('change', event => {
 });
 window.addEventListener('storage', event => {
   if (event.key === printerRotationKey) applyPrinterRotation(event.newValue || '0');
+});
+function applyPrinterRotationScope(value) {
+  printerRotationScope = value === 'active' ? 'active' : 'all';
+  byId('printer-rotation-scope').value = printerRotationScope;
+  syncSelect(byId('printer-rotation-scope'));
+  resetPrinterRotation();
+}
+try {
+  applyPrinterRotationScope(localStorage.getItem(printerRotationScopeKey));
+} catch (error) {
+  console.warn('Could not load the printer rotation scope:', error);
+  setText('settings-message', 'Printer rotation scope could not be loaded on this device.');
+  applyPrinterRotationScope('all');
+}
+byId('printer-rotation-scope').addEventListener('change', event => {
+  applyPrinterRotationScope(event.target.value);
+  try {
+    localStorage.setItem(printerRotationScopeKey, printerRotationScope);
+    setText('settings-message', '');
+  } catch (error) {
+    console.warn('Could not save the printer rotation scope:', error);
+    setText('settings-message', 'Printer rotation scope could not be saved on this device.');
+  }
+});
+window.addEventListener('storage', event => {
+  if (event.key === printerRotationScopeKey) applyPrinterRotationScope(event.newValue);
 });
 let updateVersion = null;
 let updateInProgress = false;
