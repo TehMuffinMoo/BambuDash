@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.7
+
+- Added configurable automatic printer switching, with an option to include only active printers.
+- Improved scaling of supported cloud print previews by trimming transparent margins.
+- Hid unavailable printer telemetry cards and moved alert-code settings under Advanced.
+
 ## 0.3.6
 
 - Added left and right swipe navigation between AMS units on the touchscreen Filament page.
